@@ -1,0 +1,54 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Admin {
+  id           Int    @id @default(autoincrement())
+  name         String
+  passwordHash String
+}
+
+model Client {
+  id           Int           @id @default(autoincrement())
+  firstName    String
+  lastName     String
+  phone        String        @default("")
+  notes        String        @default("")
+  createdAt    DateTime      @default(now())
+  appointments Appointment[]
+  measurements Measurement[]
+}
+
+model Appointment {
+  id          Int      @id @default(autoincrement())
+  client      Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  clientId    Int
+  // Giorno in formato "YYYY-MM-DD" e inizio in minuti da mezzanotte:
+  // evita ambiguità di fuso orario con SQLite
+  date        String
+  startMin    Int
+  durationMin Int // 30 o 60
+  notes       String   @default("")
+  createdAt   DateTime @default(now())
+
+  @@index([date])
+}
+
+model Measurement {
+  id          Int      @id @default(autoincrement())
+  client      Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  clientId    Int
+  date        String // "YYYY-MM-DD"
+  weightKg    Float
+  leanMassPct Float
+  fatMassPct  Float
+  waterPct    Float
+  createdAt   DateTime @default(now())
+
+  @@index([clientId, date])
+}

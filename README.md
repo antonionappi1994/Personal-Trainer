@@ -1,36 +1,76 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Mattia Amitrano · Personal Trainer — Gestionale
 
-## Getting Started
+Applicazione web gestionale per Personal Trainer, ottimizzata **Mobile-First** (esperienza da app nativa su smartphone, pienamente utilizzabile su desktop).
 
-First, run the development server:
+![Tema](https://img.shields.io/badge/tema-dark%20%23000000-black) ![Accento](https://img.shields.io/badge/accento-%2300FF00-00ff00)
+
+## Funzionalità
+
+- 🔐 **Login con Master Password** — utenza unica preimpostata per Mattia Amitrano, nessuna registrazione pubblica
+- 📅 **Calendario appuntamenti** — vista giornaliera con striscia settimanale, slot da 30 minuti o 1 ora, apertura Lun-Ven 08:30-13:00 / 15:30-21:30, weekend e festivi italiani bloccati automaticamente (Pasquetta inclusa), controllo sovrapposizioni
+- 👥 **Rubrica clienti (CRM)** — anagrafica con nome, cognome, telefono e note; ricerca rapida
+- 📈 **Tracking parametri fisici** — peso, massa magra, massa grassa, acqua corporea con data di misurazione; grafici a linee in verde neon per visualizzare i progressi
+- 🖨️ **Report stampabile** — scheda cliente con logo, storico presenze e andamento parametri, ottimizzata per stampa/PDF (sfondo bianco, testo nero via `@media print`)
+- 📷 **Link Instagram** sempre presente: [@pt_mattia_amitrano](https://www.instagram.com/pt_mattia_amitrano)
+
+## Stack
+
+- **Next.js 15** (App Router, Server Actions, Turbopack)
+- **Tailwind CSS 4** — dark mode nativa (nero `#000000`, bianco, verde neon `#00FF00`)
+- **Componenti UI** in stile shadcn/ui (Radix Dialog, cva, lucide-react)
+- **Prisma ORM + SQLite** — zero configurazione, database in un file
+- **Recharts** — grafici andamento parametri
+- **jose + bcryptjs** — sessione JWT in cookie httpOnly
+
+## Avvio rapido
 
 ```bash
+# 1. Installa le dipendenze
+npm install
+
+# 2. Configura le variabili d'ambiente
+cp .env.example .env
+# Modifica MASTER_PASSWORD e SESSION_SECRET in .env
+
+# 3. Crea il database e l'utenza admin
+npm run db:setup
+
+# 4. Avvia in sviluppo
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Apri [http://localhost:3000](http://localhost:3000) ed effettua l'accesso con la `MASTER_PASSWORD` configurata (default: `mattia2024` — **cambiarla in produzione**).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### Build di produzione
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npm run build
+npm start
+```
 
-## Learn More
+## Struttura
 
-To learn more about Next.js, take a look at the following resources:
+```
+prisma/
+  schema.prisma      # Admin, Client, Appointment, Measurement
+  seed.ts            # crea l'utenza "Mattia Amitrano"
+src/
+  middleware.ts      # protezione rotte via JWT
+  lib/
+    auth.ts          # sessione (jose)
+    schedule.ts      # orari di apertura, slot, festività italiane
+    prisma.ts        # client Prisma singleton
+  app/
+    actions.ts       # Server Actions (login, clienti, appuntamenti, misurazioni)
+    login/           # schermata di accesso
+    (app)/           # area autenticata
+      page.tsx       # calendario
+      clients/       # rubrica, dettaglio cliente, report stampabile
+  components/        # UI (stile shadcn) + viste calendario/cliente/report
+public/logo.png      # logo Mattia Amitrano
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Note operative
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- La password di accesso si cambia impostando `MASTER_PASSWORD` in `.env` e rieseguendo `npx prisma db seed`.
+- Il database SQLite è in `prisma/dev.db` (escluso dal versionamento): per il backup basta copiare il file.
