@@ -74,3 +74,21 @@ public/logo.png      # logo Mattia Amitrano
 
 - La password di accesso si cambia impostando `MASTER_PASSWORD` in `.env` e rieseguendo `npx prisma db seed`.
 - Il database SQLite è in `prisma/dev.db` (escluso dal versionamento): per il backup basta copiare il file.
+
+## Deploy in produzione (Vercel + Turso)
+
+L'app è pronta per Vercel con database [Turso](https://turso.tech) (libSQL):
+
+1. **Turso**: crea un database e recupera `TURSO_DATABASE_URL` (es. `libsql://nome-db-org.turso.io`) e `TURSO_AUTH_TOKEN`.
+2. **Inizializza il database** (migrazioni + utenza admin):
+   ```bash
+   TURSO_DATABASE_URL="libsql://..." TURSO_AUTH_TOKEN="..." \
+   MASTER_PASSWORD="la-tua-password" npm run db:setup:prod
+   ```
+3. **Vercel**: importa il repository GitHub e imposta le variabili d'ambiente:
+   - `TURSO_DATABASE_URL`
+   - `TURSO_AUTH_TOKEN`
+   - `SESSION_SECRET` (stringa lunga e casuale)
+4. Deploy: Vercel esegue `npm run build` (webpack; `prisma generate` gira nel `postinstall`).
+
+Con le variabili `TURSO_*` assenti l'app usa il file SQLite locale (`DATABASE_URL`), quindi lo sviluppo in locale resta invariato.
