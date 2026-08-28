@@ -1,9 +1,17 @@
 "use client";
 
-import { useEffect, useMemo, useState, useActionState } from "react";
+import { useEffect, useMemo, useState, useActionState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, Plus, Trash2, Clock, CalendarX2 } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  Plus,
+  Trash2,
+  Clock,
+  CalendarX2,
+  Loader2,
+} from "lucide-react";
 import { createAppointment, deleteAppointment } from "@/app/actions";
 import {
   allSlotStarts,
@@ -69,6 +77,20 @@ export function CalendarView({
   const [dialogOpen, setDialogOpen] = useState(false);
   const [preselectedStart, setPreselectedStart] = useState<number | null>(null);
 
+  // Navigazione con feedback immediato: spinner sul controllo premuto
+  // e velo di caricamento sulla lista turni finché non arriva il nuovo giorno
+  const [isPending, startTransition] = useTransition();
+  const [pendingNav, setPendingNav] = useState<string | null>(null);
+
+  const navigateTo = (key: string, tag: string) => {
+    setPendingNav(tag);
+    startTransition(() => router.push(`/?date=${key}`));
+  };
+
+  useEffect(() => {
+    if (!isPending) setPendingNav(null);
+  }, [isPending]);
+
   const dayAppointments = useMemo(
     () => appointments.filter((a) => a.date === dateKey),
     [appointments, dateKey]
@@ -106,29 +128,53 @@ export function CalendarView({
 
       {/* Navigazione settimana */}
       <div className="flex items-stretch gap-2">
-        <Link
-          href={`/?date=${shiftWeek(-1)}`}
+        <button
+          onClick={() => navigateTo(shiftWeek(-1), "prev")}
           aria-label="Settimana precedente"
-          className="flex h-12 w-14 shrink-0 items-center justify-center rounded-xl border border-zinc-700 bg-zinc-950 text-zinc-200 transition-colors hover:border-neon hover:text-neon active:scale-95 active:bg-neon-faint"
+          className={cn(
+            "flex h-12 w-14 shrink-0 cursor-pointer items-center justify-center rounded-xl border bg-zinc-950 transition-colors active:scale-95 active:bg-neon-faint",
+            pendingNav === "prev"
+              ? "border-neon text-neon"
+              : "border-zinc-700 text-zinc-200 hover:border-neon hover:text-neon"
+          )}
         >
-          <ChevronLeft className="h-6 w-6" />
-        </Link>
-        <Link
-          href={`/?date=${today}`}
-          className="flex h-12 flex-1 flex-col items-center justify-center rounded-xl border border-zinc-700 bg-zinc-950 leading-tight transition-colors hover:border-neon active:scale-[0.98] active:bg-neon-faint"
+          {pendingNav === "prev" ? (
+            <Loader2 className="h-6 w-6 animate-spin" />
+          ) : (
+            <ChevronLeft className="h-6 w-6" />
+          )}
+        </button>
+        <button
+          onClick={() => navigateTo(today, "today")}
+          className={cn(
+            "flex h-12 flex-1 cursor-pointer flex-col items-center justify-center rounded-xl border bg-zinc-950 leading-tight transition-colors active:scale-[0.98] active:bg-neon-faint",
+            pendingNav === "today" ? "border-neon" : "border-zinc-700 hover:border-neon"
+          )}
         >
-          <span className="text-sm font-bold text-white">{weekRangeLabel(weekKeys)}</span>
+          <span className="flex items-center gap-2 text-sm font-bold text-white">
+            {pendingNav === "today" && <Loader2 className="h-4 w-4 animate-spin text-neon" />}
+            {weekRangeLabel(weekKeys)}
+          </span>
           <span className="text-[10px] font-medium uppercase tracking-widest text-neon">
             Torna a oggi
           </span>
-        </Link>
-        <Link
-          href={`/?date=${shiftWeek(1)}`}
+        </button>
+        <button
+          onClick={() => navigateTo(shiftWeek(1), "next")}
           aria-label="Settimana successiva"
-          className="flex h-12 w-14 shrink-0 items-center justify-center rounded-xl border border-zinc-700 bg-zinc-950 text-zinc-200 transition-colors hover:border-neon hover:text-neon active:scale-95 active:bg-neon-faint"
+          className={cn(
+            "flex h-12 w-14 shrink-0 cursor-pointer items-center justify-center rounded-xl border bg-zinc-950 transition-colors active:scale-95 active:bg-neon-faint",
+            pendingNav === "next"
+              ? "border-neon text-neon"
+              : "border-zinc-700 text-zinc-200 hover:border-neon hover:text-neon"
+          )}
         >
-          <ChevronRight className="h-6 w-6" />
-        </Link>
+          {pendingNav === "next" ? (
+            <Loader2 className="h-6 w-6 animate-spin" />
+          ) : (
+            <ChevronRight className="h-6 w-6" />
+          )}
+        </button>
       </div>
 
       {/* Striscia settimanale */}
@@ -138,32 +184,37 @@ export function CalendarView({
           const open = isWorkingDay(key);
           const selected = key === dateKey;
           const count = countByDay.get(key) ?? 0;
+          const dayPending = pendingNav === `day-${key}`;
           return (
-            <Link
+            <button
               key={key}
-              href={open ? `/?date=${key}` : "#"}
-              aria-disabled={!open}
+              disabled={!open}
+              onClick={() => navigateTo(key, `day-${key}`)}
               className={cn(
-                "flex flex-col items-center rounded-xl border py-2 transition-colors",
-                selected
+                "flex cursor-pointer flex-col items-center rounded-xl border py-2 transition-colors active:scale-95",
+                selected || dayPending
                   ? "border-neon bg-neon-faint text-neon"
                   : open
                     ? "border-zinc-800 text-zinc-300 hover:border-zinc-600"
-                    : "pointer-events-none border-zinc-900 text-zinc-700",
-                key === today && !selected && "border-zinc-500"
+                    : "cursor-default border-zinc-900 text-zinc-700",
+                key === today && !selected && !dayPending && "border-zinc-500"
               )}
             >
               <span className="text-[10px] font-medium uppercase">
                 {DAY_NAMES_IT[d.getDay()].slice(0, 3)}
               </span>
               <span className="text-base font-bold">{d.getDate()}</span>
-              <span
-                className={cn(
-                  "mt-0.5 h-1.5 w-1.5 rounded-full",
-                  count > 0 ? "bg-neon" : "bg-transparent"
-                )}
-              />
-            </Link>
+              {dayPending ? (
+                <Loader2 className="mt-0.5 h-1.5 w-1.5 animate-spin text-neon" />
+              ) : (
+                <span
+                  className={cn(
+                    "mt-0.5 h-1.5 w-1.5 rounded-full",
+                    count > 0 ? "bg-neon" : "bg-transparent"
+                  )}
+                />
+              )}
+            </button>
           );
         })}
       </div>
@@ -179,7 +230,22 @@ export function CalendarView({
         )}
       </div>
 
-      {/* Turni del giorno */}
+      {/* Turni del giorno (con velo di caricamento durante la navigazione) */}
+      <div className="relative">
+        {isPending && (
+          <div className="absolute inset-x-0 top-10 z-10 flex justify-center">
+            <span className="flex items-center gap-2 rounded-full border border-neon/40 bg-black/90 px-4 py-2 text-xs font-semibold text-neon shadow-lg">
+              <Loader2 className="h-4 w-4 animate-spin" />
+              Caricamento…
+            </span>
+          </div>
+        )}
+        <div
+          className={cn(
+            "transition-opacity duration-200",
+            isPending && "pointer-events-none opacity-40"
+          )}
+        >
       {!workingDay ? (
         <div className="flex flex-col items-center gap-3 rounded-2xl border border-zinc-800 bg-zinc-950/60 py-14 text-center">
           <CalendarX2 className="h-10 w-10 text-zinc-600" />
@@ -271,6 +337,8 @@ export function CalendarView({
           })}
         </div>
       )}
+        </div>
+      </div>
 
       <NewAppointmentDialog
         open={dialogOpen}
