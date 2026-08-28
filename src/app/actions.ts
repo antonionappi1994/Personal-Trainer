@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { createSession, destroySession } from "@/lib/auth";
-import { fitsOpeningWindow, isWorkingDay } from "@/lib/schedule";
+import { isValidSlotStart, isWorkingDay, SLOT_DURATION } from "@/lib/schedule";
 
 // ---------- AUTH ----------
 
@@ -89,17 +89,15 @@ export async function createAppointment(
   const clientId = Number(formData.get("clientId"));
   const date = String(formData.get("date") ?? "");
   const startMin = Number(formData.get("startMin"));
-  const durationMin = Number(formData.get("durationMin"));
+  const durationMin = SLOT_DURATION; // turni fissi da 1 ora
   const notes = String(formData.get("notes") ?? "").trim();
 
   if (!clientId) return { error: "Seleziona un cliente" };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { error: "Data non valida" };
-  if (durationMin !== 30 && durationMin !== 60)
-    return { error: "La durata deve essere di 30 o 60 minuti" };
   if (!isWorkingDay(date))
     return { error: "Lo studio è chiuso in questo giorno (weekend o festivo)" };
-  if (!fitsOpeningWindow(startMin, durationMin))
-    return { error: "L'orario è fuori dagli orari di apertura (08:30-13:00 / 15:30-21:30)" };
+  if (!isValidSlotStart(startMin))
+    return { error: "Seleziona un turno valido (orari: 08:00-13:00 / 15:30-21:30)" };
 
   // Controllo sovrapposizioni
   const sameDay = await prisma.appointment.findMany({ where: { date } });

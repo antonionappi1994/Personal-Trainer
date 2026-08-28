@@ -7,7 +7,7 @@ Applicazione web gestionale per Personal Trainer, ottimizzata **Mobile-First** (
 ## Funzionalità
 
 - 🔐 **Login con Master Password** — utenza unica preimpostata per Mattia Amitrano, nessuna registrazione pubblica
-- 📅 **Calendario appuntamenti** — vista giornaliera con striscia settimanale, slot da 30 minuti o 1 ora, apertura Lun-Ven 08:30-13:00 / 15:30-21:30, weekend e festivi italiani bloccati automaticamente (Pasquetta inclusa), controllo sovrapposizioni
+- 📅 **Calendario appuntamenti** — vista giornaliera con striscia settimanale, turni fissi da 1 ora (Turno 1: 08:00-09:00, ecc.), apertura Lun-Ven 08:00-13:00 / 15:30-21:30, weekend e festivi italiani bloccati automaticamente (Pasquetta inclusa), controllo sovrapposizioni
 - 👥 **Rubrica clienti (CRM)** — anagrafica con nome, cognome, telefono e note; ricerca rapida
 - 📈 **Tracking parametri fisici** — peso, massa magra, massa grassa, acqua corporea con data di misurazione; grafici a linee in verde neon per visualizzare i progressi
 - 🖨️ **Report stampabile** — scheda cliente con logo, storico presenze e andamento parametri, ottimizzata per stampa/PDF (sfondo bianco, testo nero via `@media print`)

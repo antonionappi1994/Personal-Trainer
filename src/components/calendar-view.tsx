@@ -7,13 +7,14 @@ import { ChevronLeft, ChevronRight, Plus, Trash2, Clock, CalendarX2 } from "luci
 import { createAppointment, deleteAppointment } from "@/app/actions";
 import {
   allSlotStarts,
-  fitsOpeningWindow,
+  SLOT_DURATION,
   isWorkingDay,
   minutesToLabel,
   formatDateIt,
   fromDateKey,
   toDateKey,
   DAY_NAMES_IT,
+  MONTH_NAMES_IT,
 } from "@/lib/schedule";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -39,6 +40,17 @@ type Appointment = {
 };
 
 type ClientOption = { id: number; name: string };
+
+/** Etichetta compatta della settimana, es. "24 - 30 Ago" o "28 Set - 4 Ott" */
+function weekRangeLabel(weekKeys: string[]): string {
+  const a = fromDateKey(weekKeys[0]);
+  const b = fromDateKey(weekKeys[weekKeys.length - 1]);
+  const mA = MONTH_NAMES_IT[a.getMonth()].slice(0, 3);
+  const mB = MONTH_NAMES_IT[b.getMonth()].slice(0, 3);
+  return a.getMonth() === b.getMonth()
+    ? `${a.getDate()} - ${b.getDate()} ${mB}`
+    : `${a.getDate()} ${mA} - ${b.getDate()} ${mB}`;
+}
 
 export function CalendarView({
   dateKey,
@@ -71,16 +83,11 @@ export function CalendarView({
   const workingDay = isWorkingDay(dateKey);
   const slotStarts = allSlotStarts();
 
-  // Mappa: minuto di inizio slot -> appuntamento che lo copre (se esiste)
-  const coverage = useMemo(() => {
-    const map = new Map<number, { appointment: Appointment; isStart: boolean }>();
-    for (const a of dayAppointments) {
-      for (let t = a.startMin; t < a.startMin + a.durationMin; t += 30) {
-        map.set(t, { appointment: a, isStart: t === a.startMin });
-      }
-    }
-    return map;
-  }, [dayAppointments]);
+  // Appuntamento che occupa un turno (sovrapposizione con [start, start+60))
+  const appointmentAt = (start: number): Appointment | undefined =>
+    dayAppointments.find(
+      (a) => start < a.startMin + a.durationMin && a.startMin < start + SLOT_DURATION
+    );
 
   const shiftWeek = (weeks: number): string => {
     const d = fromDateKey(dateKey);
@@ -95,31 +102,33 @@ export function CalendarView({
 
   return (
     <div className="space-y-4">
+      <h1 className="text-xl font-extrabold tracking-tight">Calendario</h1>
+
       {/* Navigazione settimana */}
-      <div className="flex items-center justify-between">
-        <h1 className="text-xl font-extrabold tracking-tight">Calendario</h1>
-        <div className="flex items-center gap-1">
-          <Link
-            href={`/?date=${shiftWeek(-1)}`}
-            className="rounded-xl p-2 text-zinc-400 transition-colors hover:bg-zinc-900 hover:text-neon"
-            aria-label="Settimana precedente"
-          >
-            <ChevronLeft className="h-5 w-5" />
-          </Link>
-          <Link
-            href={`/?date=${today}`}
-            className="rounded-xl px-3 py-1.5 text-sm font-medium text-zinc-400 transition-colors hover:bg-zinc-900 hover:text-neon"
-          >
-            Oggi
-          </Link>
-          <Link
-            href={`/?date=${shiftWeek(1)}`}
-            className="rounded-xl p-2 text-zinc-400 transition-colors hover:bg-zinc-900 hover:text-neon"
-            aria-label="Settimana successiva"
-          >
-            <ChevronRight className="h-5 w-5" />
-          </Link>
-        </div>
+      <div className="flex items-stretch gap-2">
+        <Link
+          href={`/?date=${shiftWeek(-1)}`}
+          aria-label="Settimana precedente"
+          className="flex h-12 w-14 shrink-0 items-center justify-center rounded-xl border border-zinc-700 bg-zinc-950 text-zinc-200 transition-colors hover:border-neon hover:text-neon active:scale-95 active:bg-neon-faint"
+        >
+          <ChevronLeft className="h-6 w-6" />
+        </Link>
+        <Link
+          href={`/?date=${today}`}
+          className="flex h-12 flex-1 flex-col items-center justify-center rounded-xl border border-zinc-700 bg-zinc-950 leading-tight transition-colors hover:border-neon active:scale-[0.98] active:bg-neon-faint"
+        >
+          <span className="text-sm font-bold text-white">{weekRangeLabel(weekKeys)}</span>
+          <span className="text-[10px] font-medium uppercase tracking-widest text-neon">
+            Torna a oggi
+          </span>
+        </Link>
+        <Link
+          href={`/?date=${shiftWeek(1)}`}
+          aria-label="Settimana successiva"
+          className="flex h-12 w-14 shrink-0 items-center justify-center rounded-xl border border-zinc-700 bg-zinc-950 text-zinc-200 transition-colors hover:border-neon hover:text-neon active:scale-95 active:bg-neon-faint"
+        >
+          <ChevronRight className="h-6 w-6" />
+        </Link>
       </div>
 
       {/* Striscia settimanale */}
@@ -170,21 +179,22 @@ export function CalendarView({
         )}
       </div>
 
-      {/* Slot del giorno */}
+      {/* Turni del giorno */}
       {!workingDay ? (
         <div className="flex flex-col items-center gap-3 rounded-2xl border border-zinc-800 bg-zinc-950/60 py-14 text-center">
           <CalendarX2 className="h-10 w-10 text-zinc-600" />
           <p className="font-semibold text-zinc-300">Studio chiuso</p>
           <p className="max-w-xs text-sm text-zinc-500">
             Sabato, domenica e festivi non sono prenotabili. Apertura: Lun-Ven
-            08:30-13:00 / 15:30-21:30.
+            08:00-13:00 / 15:30-21:30.
           </p>
         </div>
       ) : (
         <div className="space-y-1.5">
           {slotStarts.map((start, i) => {
-            const covered = coverage.get(start);
-            const pauseBefore = i > 0 && start - slotStarts[i - 1] > 30;
+            const appointment = appointmentAt(start);
+            const pauseBefore = i > 0 && start - slotStarts[i - 1] > SLOT_DURATION;
+            const turno = i + 1;
 
             return (
               <div key={start}>
@@ -196,58 +206,61 @@ export function CalendarView({
                   </div>
                 )}
 
-                {covered ? (
-                  covered.isStart ? (
-                    <div
-                      className={cn(
-                        "flex items-center gap-3 rounded-xl border border-neon/40 bg-neon-faint px-4",
-                        covered.appointment.durationMin === 60 ? "py-4" : "py-2.5"
-                      )}
-                    >
-                      <span className="w-12 shrink-0 text-sm font-bold text-neon">
+                {appointment ? (
+                  <div className="flex items-center gap-3 rounded-xl border border-neon/40 bg-neon-faint px-4 py-3">
+                    <div className="w-16 shrink-0 leading-tight">
+                      <p className="text-[10px] font-semibold uppercase tracking-wider text-neon/70">
+                        Turno {turno}
+                      </p>
+                      <p className="text-sm font-bold text-neon">
                         {minutesToLabel(start)}
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <Link
-                          href={`/clients/${covered.appointment.clientId}`}
-                          className="block truncate font-semibold text-white hover:text-neon"
-                        >
-                          {covered.appointment.clientName}
-                        </Link>
-                        <p className="flex items-center gap-1 text-xs text-zinc-400">
-                          <Clock className="h-3 w-3" />
-                          {minutesToLabel(start)} -{" "}
-                          {minutesToLabel(start + covered.appointment.durationMin)} ·{" "}
-                          {covered.appointment.durationMin} min
-                          {covered.appointment.notes && ` · ${covered.appointment.notes}`}
-                        </p>
-                      </div>
-                      <form
-                        action={deleteAppointment}
-                        onSubmit={(e) => {
-                          if (!confirm("Eliminare questo appuntamento?")) e.preventDefault();
-                        }}
-                      >
-                        <input type="hidden" name="id" value={covered.appointment.id} />
-                        <button
-                          type="submit"
-                          aria-label="Elimina appuntamento"
-                          className="cursor-pointer rounded-lg p-2 text-zinc-500 transition-colors hover:bg-red-950/50 hover:text-red-400"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      </form>
+                      </p>
                     </div>
-                  ) : null // slot coperto dalla seconda metà di un appuntamento da 60'
+                    <div className="min-w-0 flex-1">
+                      <Link
+                        href={`/clients/${appointment.clientId}`}
+                        className="block truncate font-semibold text-white hover:text-neon"
+                      >
+                        {appointment.clientName}
+                      </Link>
+                      <p className="flex items-center gap-1 text-xs text-zinc-400">
+                        <Clock className="h-3 w-3" />
+                        {minutesToLabel(appointment.startMin)} -{" "}
+                        {minutesToLabel(appointment.startMin + appointment.durationMin)}
+                        {appointment.notes && ` · ${appointment.notes}`}
+                      </p>
+                    </div>
+                    <form
+                      action={deleteAppointment}
+                      onSubmit={(e) => {
+                        if (!confirm("Eliminare questo appuntamento?")) e.preventDefault();
+                      }}
+                    >
+                      <input type="hidden" name="id" value={appointment.id} />
+                      <button
+                        type="submit"
+                        aria-label="Elimina appuntamento"
+                        className="cursor-pointer rounded-lg p-2 text-zinc-500 transition-colors hover:bg-red-950/50 hover:text-red-400"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </form>
+                  </div>
                 ) : (
                   <button
                     onClick={() => openNewAppointment(start)}
-                    className="group flex w-full cursor-pointer items-center gap-3 rounded-xl border border-dashed border-zinc-800 px-4 py-2.5 text-left transition-colors hover:border-neon/60 hover:bg-neon-faint"
+                    className="group flex w-full cursor-pointer items-center gap-3 rounded-xl border border-dashed border-zinc-800 px-4 py-3 text-left transition-colors hover:border-neon/60 hover:bg-neon-faint"
                   >
-                    <span className="w-12 shrink-0 text-sm font-medium text-zinc-500 group-hover:text-neon">
-                      {minutesToLabel(start)}
-                    </span>
+                    <div className="w-16 shrink-0 leading-tight">
+                      <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-600 group-hover:text-neon/70">
+                        Turno {turno}
+                      </p>
+                      <p className="text-sm font-medium text-zinc-500 group-hover:text-neon">
+                        {minutesToLabel(start)}
+                      </p>
+                    </div>
                     <span className="text-sm text-zinc-600 group-hover:text-zinc-300">
+                      {minutesToLabel(start)} - {minutesToLabel(start + SLOT_DURATION)} ·
                       Libero
                     </span>
                     <Plus className="ml-auto h-4 w-4 text-zinc-700 group-hover:text-neon" />
@@ -292,19 +305,19 @@ function NewAppointmentDialog({
   preselectedStart: number | null;
   onCreated: () => void;
 }) {
-  const [duration, setDuration] = useState<30 | 60>(60);
   const [state, formAction, pending] = useActionState(createAppointment, {});
 
-  // Slot liberi per la durata scelta (senza sovrapposizioni e dentro gli orari)
-  const freeStarts = useMemo(() => {
-    return allSlotStarts().filter((start) => {
-      if (!fitsOpeningWindow(start, duration)) return false;
-      const end = start + duration;
-      return !dayAppointments.some(
-        (a) => start < a.startMin + a.durationMin && a.startMin < end
+  // Turni liberi (da 1 ora, senza sovrapposizioni)
+  const freeSlots = useMemo(() => {
+    return allSlotStarts()
+      .map((start, i) => ({ start, turno: i + 1 }))
+      .filter(
+        ({ start }) =>
+          !dayAppointments.some(
+            (a) => start < a.startMin + a.durationMin && a.startMin < start + SLOT_DURATION
+          )
       );
-    });
-  }, [duration, dayAppointments]);
+  }, [dayAppointments]);
 
   useEffect(() => {
     if (state.ok) onCreated();
@@ -316,7 +329,9 @@ function NewAppointmentDialog({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Nuovo appuntamento</DialogTitle>
-          <DialogDescription>{formatDateIt(dateKey)}</DialogDescription>
+          <DialogDescription>
+            {formatDateIt(dateKey)} · turni da 1 ora
+          </DialogDescription>
         </DialogHeader>
 
         {clients.length === 0 ? (
@@ -350,52 +365,32 @@ function NewAppointmentDialog({
             </div>
 
             <div className="space-y-2">
-              <Label>Durata</Label>
-              <div className="grid grid-cols-2 gap-2">
-                {([30, 60] as const).map((d) => (
-                  <button
-                    key={d}
-                    type="button"
-                    onClick={() => setDuration(d)}
-                    className={cn(
-                      "cursor-pointer rounded-xl border py-2.5 text-sm font-semibold transition-colors",
-                      duration === d
-                        ? "border-neon bg-neon-faint text-neon"
-                        : "border-zinc-800 text-zinc-400 hover:border-zinc-600"
-                    )}
-                  >
-                    {d === 30 ? "30 minuti" : "1 ora"}
-                  </button>
-                ))}
-              </div>
-              <input type="hidden" name="durationMin" value={duration} />
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="startMin">Orario</Label>
+              <Label htmlFor="startMin">Turno (1 ora)</Label>
               <Select
                 id="startMin"
                 name="startMin"
                 required
-                key={`${duration}-${preselectedStart}`}
+                key={preselectedStart}
                 defaultValue={
-                  preselectedStart !== null && freeStarts.includes(preselectedStart)
+                  preselectedStart !== null &&
+                  freeSlots.some((s) => s.start === preselectedStart)
                     ? String(preselectedStart)
                     : ""
                 }
               >
                 <option value="" disabled>
-                  Seleziona orario…
+                  Seleziona turno…
                 </option>
-                {freeStarts.map((s) => (
-                  <option key={s} value={s}>
-                    {minutesToLabel(s)} - {minutesToLabel(s + duration)}
+                {freeSlots.map(({ start, turno }) => (
+                  <option key={start} value={start}>
+                    Turno {turno} · {minutesToLabel(start)} -{" "}
+                    {minutesToLabel(start + SLOT_DURATION)}
                   </option>
                 ))}
               </Select>
-              {freeStarts.length === 0 && (
+              {freeSlots.length === 0 && (
                 <p className="text-xs text-amber-400">
-                  Nessuno slot libero da {duration} minuti in questo giorno.
+                  Nessun turno libero in questo giorno.
                 </p>
               )}
             </div>
@@ -416,7 +411,7 @@ function NewAppointmentDialog({
               </p>
             )}
 
-            <Button type="submit" className="w-full" disabled={pending || freeStarts.length === 0}>
+            <Button type="submit" className="w-full" disabled={pending || freeSlots.length === 0}>
               {pending ? "Salvataggio…" : "Salva appuntamento"}
             </Button>
           </form>

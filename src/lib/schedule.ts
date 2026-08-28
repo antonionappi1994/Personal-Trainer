@@ -1,11 +1,11 @@
 // Logica di apertura dello studio:
-// Lun-Ven, 08:30-13:00 e 15:30-21:30, slot da 30 minuti.
+// Lun-Ven, 08:00-13:00 e 15:30-21:30, turni fissi da 1 ora.
 
-export const SLOT_STEP = 30;
+export const SLOT_DURATION = 60;
 
 // Finestre di apertura in minuti da mezzanotte
 export const OPENING_WINDOWS: { start: number; end: number }[] = [
-  { start: 8 * 60 + 30, end: 13 * 60 }, // 08:30 - 13:00
+  { start: 8 * 60, end: 13 * 60 }, // 08:00 - 13:00
   { start: 15 * 60 + 30, end: 21 * 60 + 30 }, // 15:30 - 21:30
 ];
 
@@ -15,22 +15,26 @@ export function minutesToLabel(min: number): string {
   return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
 }
 
-/** Tutti gli orari di inizio slot possibili (passo 30 min) */
+/** Orari di inizio dei turni da 1 ora (es. 08:00, 09:00, …, 15:30, 16:30, …) */
 export function allSlotStarts(): number[] {
   const starts: number[] = [];
   for (const w of OPENING_WINDOWS) {
-    for (let t = w.start; t < w.end; t += SLOT_STEP) {
+    for (let t = w.start; t + SLOT_DURATION <= w.end; t += SLOT_DURATION) {
       starts.push(t);
     }
   }
   return starts;
 }
 
-/** True se un appuntamento [startMin, startMin+duration) sta dentro una finestra di apertura */
-export function fitsOpeningWindow(startMin: number, durationMin: number): boolean {
-  return OPENING_WINDOWS.some(
-    (w) => startMin >= w.start && startMin + durationMin <= w.end
-  );
+/** True se startMin coincide con l'inizio di un turno valido da 1 ora */
+export function isValidSlotStart(startMin: number): boolean {
+  return allSlotStarts().includes(startMin);
+}
+
+/** Numero del turno (1-based) per un orario di inizio, o null se non valido */
+export function slotNumber(startMin: number): number | null {
+  const idx = allSlotStarts().indexOf(startMin);
+  return idx === -1 ? null : idx + 1;
 }
 
 /** Calcolo della Pasqua (algoritmo di Gauss) — restituisce { month (1-12), day } */
