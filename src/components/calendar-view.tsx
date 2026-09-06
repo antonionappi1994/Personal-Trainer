@@ -21,6 +21,7 @@ import {
   resetDaySchedule,
 } from "@/app/actions";
 import {
+  shiftDaySchedule,
   SLOT_DURATION,
   isWorkingDay,
   minutesToLabel,
@@ -487,18 +488,26 @@ function EditTurnoDialog({
   }, [turnoIndex, slotStarts, bookedStarts]);
   const maxStart = 24 * 60 - SLOT_DURATION * (slotStarts.length - turnoIndex);
 
-  // Turni vuoti precedenti che verrebbero eliminati con l'orario scelto
+  // Anteprima del nuovo layout con la stessa logica usata dal server:
+  // da qui si ricavano i turni vuoti eliminati e i nuovi turni creati
+  const preview = useMemo(() => {
+    if (value === currentStart) return null;
+    const result = shiftDaySchedule(slotStarts, turnoIndex, value, bookedStarts);
+    return "error" in result ? null : result;
+  }, [value, currentStart, slotStarts, turnoIndex, bookedStarts]);
+
   const removedTurni = useMemo(() => {
-    const removed: { turno: number; start: number }[] = [];
-    if (value < currentStart) {
-      for (let j = 0; j < turnoIndex; j++) {
-        if (slotStarts[j] + SLOT_DURATION > value && !bookedStarts.has(slotStarts[j])) {
-          removed.push({ turno: j + 1, start: slotStarts[j] });
-        }
-      }
-    }
-    return removed;
-  }, [value, currentStart, turnoIndex, slotStarts, bookedStarts]);
+    if (!preview) return [];
+    return slotStarts
+      .map((start, j) => ({ turno: j + 1, start }))
+      .filter(({ start }) => !(start in preview.moves));
+  }, [preview, slotStarts]);
+
+  const addedStarts = useMemo(() => {
+    if (!preview) return [];
+    const movedTo = new Set(Object.values(preview.moves));
+    return preview.starts.filter((s) => !movedTo.has(s));
+  }, [preview]);
 
   const step = (delta: number) =>
     setValue((v) => Math.min(maxStart, Math.max(minStart, v + delta)));
@@ -582,6 +591,18 @@ function EditTurnoDialog({
                     .map((r) => `${r.turno}° delle ${minutesToLabel(r.start)}`)
                     .join(", ")})`}{" "}
               per questo giorno.
+            </p>
+          )}
+
+          {addedStarts.length > 0 && (
+            <p className="rounded-xl border border-neon/30 bg-neon-faint px-4 py-3 text-sm text-neon">
+              ✨ Nello spazio liberato{" "}
+              {addedStarts.length === 1
+                ? `verrà creato un nuovo turno vuoto alle ${minutesToLabel(addedStarts[0])}`
+                : `verranno creati ${addedStarts.length} nuovi turni vuoti (${addedStarts
+                    .map((s) => minutesToLabel(s))
+                    .join(", ")})`}
+              .
             </p>
           )}
 

@@ -87,7 +87,8 @@ export function shiftDaySchedule(
 
   const moves: Record<number, number> = {};
   for (const start of kept) moves[start] = start;
-  moves[currentStarts[index]] = newStart;
+  const oldStart = currentStarts[index];
+  moves[oldStart] = newStart;
 
   const starts = [...kept, newStart];
   for (let i = index + 1; i < currentStarts.length; i++) {
@@ -100,11 +101,34 @@ export function shiftDaySchedule(
     starts.push(next);
   }
 
-  const lastEnd = starts[starts.length - 1] + SLOT_DURATION;
+  // Lo spazio "spazzato" dallo spostamento torna prenotabile: se lo
+  // spostamento lascia libero un intervallo di almeno 60 minuti, lì vengono
+  // creati nuovi turni vuoti (es. posticipando il turno delle 09:00 alle
+  // 10:00 nasce un nuovo turno 09:00-10:00).
+  const inserted: number[] = [];
+  if (newStart > oldStart) {
+    // Posticipo: si riempie il buco tra la vecchia e la nuova posizione
+    for (let t = oldStart; t + SLOT_DURATION <= newStart; t += SLOT_DURATION) {
+      inserted.push(t);
+    }
+  } else if (newStart < oldStart) {
+    // Anticipo: si riempie lo spazio tra la nuova fine e la vecchia fine,
+    // senza invadere il turno successivo
+    const firstSuccessor = currentStarts[index + 1];
+    const nextStart =
+      firstSuccessor !== undefined ? moves[firstSuccessor] : Infinity;
+    const limit = Math.min(oldStart + SLOT_DURATION, nextStart);
+    for (let t = newStart + SLOT_DURATION; t + SLOT_DURATION <= limit; t += SLOT_DURATION) {
+      inserted.push(t);
+    }
+  }
+  const finalStarts = [...starts, ...inserted].sort((a, b) => a - b);
+
+  const lastEnd = finalStarts[finalStarts.length - 1] + SLOT_DURATION;
   if (lastEnd > 24 * 60)
     return { error: "Con questo orario l'ultimo turno finirebbe dopo mezzanotte" };
 
-  return { starts, moves };
+  return { starts: finalStarts, moves };
 }
 
 /** Converte "HH:MM" in minuti da mezzanotte, o null se non valido */
