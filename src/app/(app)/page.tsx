@@ -1,5 +1,10 @@
 import { prisma } from "@/lib/prisma";
-import { toDateKey, fromDateKey } from "@/lib/schedule";
+import {
+  toDateKey,
+  fromDateKey,
+  parseStartsJson,
+  slotStartsForDay,
+} from "@/lib/schedule";
 import { CalendarView } from "@/components/calendar-view";
 
 export const dynamic = "force-dynamic";
@@ -31,7 +36,7 @@ export default async function CalendarPage({
     weekKeys.push(toDateKey(d));
   }
 
-  const [weekAppointments, clients] = await Promise.all([
+  const [weekAppointments, clients, dayOverride] = await Promise.all([
     prisma.appointment.findMany({
       where: { date: { in: weekKeys } },
       include: { client: { select: { id: true, firstName: true, lastName: true } } },
@@ -41,13 +46,18 @@ export default async function CalendarPage({
       orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
       select: { id: true, firstName: true, lastName: true },
     }),
+    prisma.daySchedule.findUnique({ where: { date: dateKey } }),
   ]);
+
+  const customStarts = parseStartsJson(dayOverride?.starts);
 
   return (
     <CalendarView
       dateKey={dateKey}
       today={today}
       weekKeys={weekKeys}
+      slotStarts={slotStartsForDay(customStarts)}
+      hasCustomSchedule={customStarts !== null}
       appointments={weekAppointments.map((a) => ({
         id: a.id,
         date: a.date,

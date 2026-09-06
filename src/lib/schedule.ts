@@ -26,15 +26,73 @@ export function allSlotStarts(): number[] {
   return starts;
 }
 
-/** True se startMin coincide con l'inizio di un turno valido da 1 ora */
-export function isValidSlotStart(startMin: number): boolean {
-  return allSlotStarts().includes(startMin);
+/** Layout dei turni di un giorno: override personalizzato oppure quello standard */
+export function slotStartsForDay(override?: number[] | null): number[] {
+  return override && override.length > 0 ? override : allSlotStarts();
 }
 
-/** Numero del turno (1-based) per un orario di inizio, o null se non valido */
-export function slotNumber(startMin: number): number | null {
-  const idx = allSlotStarts().indexOf(startMin);
-  return idx === -1 ? null : idx + 1;
+/** Deserializza gli orari personalizzati salvati come JSON, con controllo di validità */
+export function parseStartsJson(json: string | null | undefined): number[] | null {
+  if (!json) return null;
+  try {
+    const arr = JSON.parse(json);
+    if (
+      Array.isArray(arr) &&
+      arr.length > 0 &&
+      arr.every((n) => Number.isInteger(n) && n >= 0 && n < 24 * 60)
+    ) {
+      return arr as number[];
+    }
+  } catch {
+    // JSON corrotto: si ricade sugli orari standard
+  }
+  return null;
+}
+
+/**
+ * Ricalcola il layout del giorno spostando l'inizio del turno `index` a `newStart`.
+ * I turni successivi si adeguano: quelli contigui nel layout attuale restano
+ * incollati al precedente (+60), quelli dopo una pausa mantengono il loro orario
+ * salvo che il turno precedente non li sovrapponga.
+ */
+export function shiftDaySchedule(
+  currentStarts: number[],
+  index: number,
+  newStart: number
+): { starts: number[] } | { error: string } {
+  if (index < 0 || index >= currentStarts.length) return { error: "Turno non valido" };
+  if (newStart % 5 !== 0) return { error: "L'orario deve essere a passi di 5 minuti" };
+
+  const prevEnd = index > 0 ? currentStarts[index - 1] + SLOT_DURATION : 0;
+  if (newStart < prevEnd)
+    return {
+      error: `Il turno ${index + 1} non può iniziare prima delle ${minutesToLabel(prevEnd)} (fine del turno precedente)`,
+    };
+
+  const starts = [...currentStarts];
+  starts[index] = newStart;
+  for (let i = index + 1; i < starts.length; i++) {
+    const wasContiguous = currentStarts[i] - currentStarts[i - 1] === SLOT_DURATION;
+    starts[i] = wasContiguous
+      ? starts[i - 1] + SLOT_DURATION
+      : Math.max(currentStarts[i], starts[i - 1] + SLOT_DURATION);
+  }
+
+  const lastEnd = starts[starts.length - 1] + SLOT_DURATION;
+  if (lastEnd > 24 * 60)
+    return { error: "Con questo orario l'ultimo turno finirebbe dopo mezzanotte" };
+
+  return { starts };
+}
+
+/** Converte "HH:MM" in minuti da mezzanotte, o null se non valido */
+export function timeStringToMinutes(value: string): number | null {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(value.trim());
+  if (!m) return null;
+  const h = Number(m[1]);
+  const min = Number(m[2]);
+  if (h < 0 || h > 23 || min < 0 || min > 59) return null;
+  return h * 60 + min;
 }
 
 /** Calcolo della Pasqua (algoritmo di Gauss) — restituisce { month (1-12), day } */

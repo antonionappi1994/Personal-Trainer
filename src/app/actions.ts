@@ -5,7 +5,15 @@ import { revalidatePath } from "next/cache";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { createSession, destroySession } from "@/lib/auth";
-import { isValidSlotStart, isWorkingDay, SLOT_DURATION } from "@/lib/schedule";
+import {
+  allSlotStarts,
+  isWorkingDay,
+  parseStartsJson,
+  shiftDaySchedule,
+  slotStartsForDay,
+  timeStringToMinutes,
+  SLOT_DURATION,
+} from "@/lib/schedule";
 
 // ---------- AUTH ----------
 
@@ -96,8 +104,11 @@ export async function createAppointment(
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { error: "Data non valida" };
   if (!isWorkingDay(date))
     return { error: "Lo studio è chiuso in questo giorno (weekend o festivo)" };
-  if (!isValidSlotStart(startMin))
-    return { error: "Seleziona un turno valido (orari: 08:00-13:00 / 15:30-21:30)" };
+
+  const dayOverride = await prisma.daySchedule.findUnique({ where: { date } });
+  const dayStarts = slotStartsForDay(parseStartsJson(dayOverride?.starts));
+  if (!dayStarts.includes(startMin))
+    return { error: "Seleziona un turno valido tra quelli del giorno" };
 
   // Controllo sovrapposizioni
   const sameDay = await prisma.appointment.findMany({ where: { date } });
@@ -119,6 +130,77 @@ export async function deleteAppointment(formData: FormData): Promise<void> {
   if (!id) return;
   await prisma.appointment.delete({ where: { id } });
   revalidatePath("/");
+}
+
+// ---------- ORARI DEL GIORNO ----------
+
+/**
+ * Applica un nuovo layout di turni a un giorno: sposta gli appuntamenti
+ * esistenti sul turno corrispondente e salva (o rimuove) l'override.
+ */
+async function applyDaySchedule(date: string, oldStarts: number[], newStarts: number[]) {
+  const appointments = await prisma.appointment.findMany({ where: { date } });
+  for (const a of appointments) {
+    const idx = oldStarts.indexOf(a.startMin);
+    if (idx !== -1 && newStarts[idx] !== a.startMin) {
+      await prisma.appointment.update({
+        where: { id: a.id },
+        data: { startMin: newStarts[idx] },
+      });
+    }
+  }
+
+  const isDefault =
+    JSON.stringify(newStarts) === JSON.stringify(allSlotStarts());
+  if (isDefault) {
+    await prisma.daySchedule.deleteMany({ where: { date } });
+  } else {
+    await prisma.daySchedule.upsert({
+      where: { date },
+      update: { starts: JSON.stringify(newStarts) },
+      create: { date, starts: JSON.stringify(newStarts) },
+    });
+  }
+}
+
+export async function updateDaySchedule(
+  _prevState: { error?: string; ok?: boolean },
+  formData: FormData
+): Promise<{ error?: string; ok?: boolean }> {
+  const date = String(formData.get("date") ?? "");
+  const turnoIndex = Number(formData.get("turnoIndex"));
+  const newStart = timeStringToMinutes(String(formData.get("newStart") ?? ""));
+
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { error: "Data non valida" };
+  if (!isWorkingDay(date)) return { error: "Lo studio è chiuso in questo giorno" };
+  if (newStart === null) return { error: "Orario non valido" };
+  if (!Number.isInteger(turnoIndex)) return { error: "Turno non valido" };
+
+  const override = await prisma.daySchedule.findUnique({ where: { date } });
+  const currentStarts = slotStartsForDay(parseStartsJson(override?.starts));
+
+  const result = shiftDaySchedule(currentStarts, turnoIndex, newStart);
+  if ("error" in result) return { error: result.error };
+
+  await applyDaySchedule(date, currentStarts, result.starts);
+  revalidatePath("/");
+  return { ok: true };
+}
+
+export async function resetDaySchedule(
+  _prevState: { error?: string; ok?: boolean },
+  formData: FormData
+): Promise<{ error?: string; ok?: boolean }> {
+  const date = String(formData.get("date") ?? "");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { error: "Data non valida" };
+
+  const override = await prisma.daySchedule.findUnique({ where: { date } });
+  const currentStarts = parseStartsJson(override?.starts);
+  if (!currentStarts) return { ok: true }; // già orari standard
+
+  await applyDaySchedule(date, currentStarts, allSlotStarts());
+  revalidatePath("/");
+  return { ok: true };
 }
 
 // ---------- MISURAZIONI ----------

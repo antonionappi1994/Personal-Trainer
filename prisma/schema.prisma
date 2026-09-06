@@ -40,6 +40,14 @@ model Appointment {
   @@index([date])
 }
 
+model DaySchedule {
+  id     Int    @id @default(autoincrement())
+  // Giorno "YYYY-MM-DD" con orari dei turni personalizzati
+  date   String @unique
+  // JSON: array degli orari di inizio turno in minuti da mezzanotte
+  starts String
+}
+
 model Measurement {
   id          Int      @id @default(autoincrement())
   client      Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)

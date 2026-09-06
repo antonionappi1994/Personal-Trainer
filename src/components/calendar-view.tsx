@@ -11,10 +11,16 @@ import {
   Clock,
   CalendarX2,
   Loader2,
+  Pencil,
+  RotateCcw,
 } from "lucide-react";
-import { createAppointment, deleteAppointment } from "@/app/actions";
 import {
-  allSlotStarts,
+  createAppointment,
+  deleteAppointment,
+  updateDaySchedule,
+  resetDaySchedule,
+} from "@/app/actions";
+import {
   SLOT_DURATION,
   isWorkingDay,
   minutesToLabel,
@@ -25,6 +31,7 @@ import {
   MONTH_NAMES_IT,
 } from "@/lib/schedule";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
@@ -64,12 +71,16 @@ export function CalendarView({
   dateKey,
   today,
   weekKeys,
+  slotStarts,
+  hasCustomSchedule,
   appointments,
   clients,
 }: {
   dateKey: string;
   today: string;
   weekKeys: string[];
+  slotStarts: number[];
+  hasCustomSchedule: boolean;
   appointments: Appointment[];
   clients: ClientOption[];
 }) {
@@ -103,7 +114,7 @@ export function CalendarView({
   }, [appointments]);
 
   const workingDay = isWorkingDay(dateKey);
-  const slotStarts = allSlotStarts();
+  const [editTurnoIndex, setEditTurnoIndex] = useState<number | null>(null);
 
   // Appuntamento che occupa un turno (sovrapposizione con [start, start+60))
   const appointmentAt = (start: number): Appointment | undefined =>
@@ -230,6 +241,10 @@ export function CalendarView({
         )}
       </div>
 
+      {workingDay && hasCustomSchedule && (
+        <ResetScheduleBar dateKey={dateKey} onDone={() => router.refresh()} />
+      )}
+
       {/* Turni del giorno (con velo di caricamento durante la navigazione) */}
       <div className="relative">
         {isPending && (
@@ -267,7 +282,8 @@ export function CalendarView({
                 {pauseBefore && (
                   <div className="my-3 flex items-center gap-3 text-[11px] uppercase tracking-widest text-zinc-600">
                     <div className="h-px flex-1 bg-zinc-900" />
-                    Pausa 13:00 - 15:30
+                    Pausa {minutesToLabel(slotStarts[i - 1] + SLOT_DURATION)} -{" "}
+                    {minutesToLabel(start)}
                     <div className="h-px flex-1 bg-zinc-900" />
                   </div>
                 )}
@@ -296,6 +312,13 @@ export function CalendarView({
                         {appointment.notes && ` · ${appointment.notes}`}
                       </p>
                     </div>
+                    <button
+                      onClick={() => setEditTurnoIndex(i)}
+                      aria-label={`Modifica orario turno ${turno}`}
+                      className="cursor-pointer rounded-lg p-2 text-zinc-500 transition-colors hover:bg-zinc-900 hover:text-neon"
+                    >
+                      <Pencil className="h-4 w-4" />
+                    </button>
                     <form
                       action={deleteAppointment}
                       onSubmit={(e) => {
@@ -313,24 +336,33 @@ export function CalendarView({
                     </form>
                   </div>
                 ) : (
-                  <button
-                    onClick={() => openNewAppointment(start)}
-                    className="group flex w-full cursor-pointer items-center gap-3 rounded-xl border border-dashed border-zinc-800 px-4 py-3 text-left transition-colors hover:border-neon/60 hover:bg-neon-faint"
-                  >
-                    <div className="w-16 shrink-0 leading-tight">
-                      <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-600 group-hover:text-neon/70">
-                        Turno {turno}
-                      </p>
-                      <p className="text-sm font-medium text-zinc-500 group-hover:text-neon">
-                        {minutesToLabel(start)}
-                      </p>
-                    </div>
-                    <span className="text-sm text-zinc-600 group-hover:text-zinc-300">
-                      {minutesToLabel(start)} - {minutesToLabel(start + SLOT_DURATION)} ·
-                      Libero
-                    </span>
-                    <Plus className="ml-auto h-4 w-4 text-zinc-700 group-hover:text-neon" />
-                  </button>
+                  <div className="flex items-stretch gap-1.5">
+                    <button
+                      onClick={() => openNewAppointment(start)}
+                      className="group flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-xl border border-dashed border-zinc-800 px-4 py-3 text-left transition-colors hover:border-neon/60 hover:bg-neon-faint"
+                    >
+                      <div className="w-16 shrink-0 leading-tight">
+                        <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-600 group-hover:text-neon/70">
+                          Turno {turno}
+                        </p>
+                        <p className="text-sm font-medium text-zinc-500 group-hover:text-neon">
+                          {minutesToLabel(start)}
+                        </p>
+                      </div>
+                      <span className="truncate text-sm text-zinc-600 group-hover:text-zinc-300">
+                        {minutesToLabel(start)} - {minutesToLabel(start + SLOT_DURATION)} ·
+                        Libero
+                      </span>
+                      <Plus className="ml-auto h-4 w-4 shrink-0 text-zinc-700 group-hover:text-neon" />
+                    </button>
+                    <button
+                      onClick={() => setEditTurnoIndex(i)}
+                      aria-label={`Modifica orario turno ${turno}`}
+                      className="flex w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-zinc-800 text-zinc-600 transition-colors hover:border-neon/60 hover:text-neon"
+                    >
+                      <Pencil className="h-4 w-4" />
+                    </button>
+                  </div>
                 )}
               </div>
             );
@@ -344,6 +376,7 @@ export function CalendarView({
         open={dialogOpen}
         onOpenChange={setDialogOpen}
         dateKey={dateKey}
+        slotStarts={slotStarts}
         clients={clients}
         dayAppointments={dayAppointments}
         preselectedStart={preselectedStart}
@@ -352,7 +385,133 @@ export function CalendarView({
           router.refresh();
         }}
       />
+
+      <EditTurnoDialog
+        open={editTurnoIndex !== null}
+        onOpenChange={(o) => !o && setEditTurnoIndex(null)}
+        dateKey={dateKey}
+        slotStarts={slotStarts}
+        turnoIndex={editTurnoIndex ?? 0}
+        onSaved={() => {
+          setEditTurnoIndex(null);
+          router.refresh();
+        }}
+      />
     </div>
+  );
+}
+
+function ResetScheduleBar({
+  dateKey,
+  onDone,
+}: {
+  dateKey: string;
+  onDone: () => void;
+}) {
+  const [state, formAction, pending] = useActionState(resetDaySchedule, {});
+
+  useEffect(() => {
+    if (state.ok) onDone();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state]);
+
+  return (
+    <form
+      action={formAction}
+      onSubmit={(e) => {
+        if (!confirm("Ripristinare gli orari standard per questo giorno?"))
+          e.preventDefault();
+      }}
+      className="flex items-center justify-between gap-3 rounded-xl border border-amber-700/40 bg-amber-950/20 px-4 py-2.5"
+    >
+      <input type="hidden" name="date" value={dateKey} />
+      <p className="text-xs font-medium text-amber-400">
+        Questo giorno ha orari personalizzati
+      </p>
+      <button
+        type="submit"
+        disabled={pending}
+        className="flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-amber-700/50 px-3 py-1.5 text-xs font-semibold text-amber-300 transition-colors hover:bg-amber-900/30 disabled:opacity-50"
+      >
+        {pending ? (
+          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+        ) : (
+          <RotateCcw className="h-3.5 w-3.5" />
+        )}
+        Ripristina standard
+      </button>
+    </form>
+  );
+}
+
+function EditTurnoDialog({
+  open,
+  onOpenChange,
+  dateKey,
+  slotStarts,
+  turnoIndex,
+  onSaved,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  dateKey: string;
+  slotStarts: number[];
+  turnoIndex: number;
+  onSaved: () => void;
+}) {
+  const [state, formAction, pending] = useActionState(updateDaySchedule, {});
+  const currentStart = slotStarts[turnoIndex] ?? 0;
+  const followingCount = slotStarts.length - turnoIndex - 1;
+
+  useEffect(() => {
+    if (state.ok) onSaved();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state]);
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Modifica orario · Turno {turnoIndex + 1}</DialogTitle>
+          <DialogDescription>
+            {formatDateIt(dateKey)} — vale solo per questo giorno
+          </DialogDescription>
+        </DialogHeader>
+        <form action={formAction} className="space-y-4" key={`${dateKey}-${turnoIndex}`}>
+          <input type="hidden" name="date" value={dateKey} />
+          <input type="hidden" name="turnoIndex" value={turnoIndex} />
+
+          <div className="space-y-2">
+            <Label htmlFor="newStart">Nuovo orario di inizio</Label>
+            <Input
+              id="newStart"
+              name="newStart"
+              type="time"
+              step={300}
+              required
+              defaultValue={minutesToLabel(currentStart)}
+              className="text-lg font-bold"
+            />
+            <p className="text-xs text-zinc-500">
+              Attuale: {minutesToLabel(currentStart)} -{" "}
+              {minutesToLabel(currentStart + SLOT_DURATION)}.
+              {followingCount > 0 &&
+                ` I ${followingCount === 1 ? "turno successivo si adegua" : `${followingCount} turni successivi si adeguano`} automaticamente, e gli appuntamenti già fissati si spostano con il proprio turno.`}
+            </p>
+          </div>
+
+          {state.error && (
+            <p className="rounded-xl border border-red-900/60 bg-red-950/40 px-4 py-3 text-sm text-red-400">
+              {state.error}
+            </p>
+          )}
+
+          <Button type="submit" className="w-full" disabled={pending}>
+            {pending ? "Salvataggio…" : "Salva orario"}
+          </Button>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -360,6 +519,7 @@ function NewAppointmentDialog({
   open,
   onOpenChange,
   dateKey,
+  slotStarts,
   clients,
   dayAppointments,
   preselectedStart,
@@ -368,6 +528,7 @@ function NewAppointmentDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   dateKey: string;
+  slotStarts: number[];
   clients: ClientOption[];
   dayAppointments: Appointment[];
   preselectedStart: number | null;
@@ -375,9 +536,9 @@ function NewAppointmentDialog({
 }) {
   const [state, formAction, pending] = useActionState(createAppointment, {});
 
-  // Turni liberi (da 1 ora, senza sovrapposizioni)
+  // Turni liberi del giorno (da 1 ora, senza sovrapposizioni)
   const freeSlots = useMemo(() => {
-    return allSlotStarts()
+    return slotStarts
       .map((start, i) => ({ start, turno: i + 1 }))
       .filter(
         ({ start }) =>
@@ -385,7 +546,7 @@ function NewAppointmentDialog({
             (a) => start < a.startMin + a.durationMin && a.startMin < start + SLOT_DURATION
           )
       );
-  }, [dayAppointments]);
+  }, [slotStarts, dayAppointments]);
 
   useEffect(() => {
     if (state.ok) onCreated();
