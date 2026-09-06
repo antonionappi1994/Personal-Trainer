@@ -101,25 +101,50 @@ export function shiftDaySchedule(
     starts.push(next);
   }
 
-  // Lo spazio "spazzato" dallo spostamento torna prenotabile: se lo
-  // spostamento lascia libero un intervallo di almeno 60 minuti, lì vengono
-  // creati nuovi turni vuoti (es. posticipando il turno delle 09:00 alle
-  // 10:00 nasce un nuovo turno 09:00-10:00).
+  // Passata finale su tutta la giornata: nessun buco di almeno 60 minuti
+  // deve sopravvivere a una modifica — viene riempito con nuovi turni vuoti.
+  // Unica eccezione: la pausa pranzo (il varco che nel layout precedente era
+  // già una pausa e coincide con la finestra standard 13:00-15:30), che viene
+  // conservata; se però è cresciuta con lo spostamento, l'eccesso viene
+  // riempito dal lato del turno spostato.
+  const pauseWindowStart = OPENING_WINDOWS[0].end; // 13:00
+  const pauseWindowEnd = OPENING_WINDOWS[1]?.start ?? OPENING_WINDOWS[0].end; // 15:30
+
+  const oldPosOf: Record<number, number> = {};
+  for (const [oldPos, newPos] of Object.entries(moves)) {
+    oldPosOf[newPos] = Number(oldPos);
+  }
+
   const inserted: number[] = [];
-  if (newStart > oldStart) {
-    // Posticipo: si riempie il buco tra la vecchia e la nuova posizione
-    for (let t = oldStart; t + SLOT_DURATION <= newStart; t += SLOT_DURATION) {
-      inserted.push(t);
-    }
-  } else if (newStart < oldStart) {
-    // Anticipo: si riempie lo spazio tra la nuova fine e la vecchia fine,
-    // senza invadere il turno successivo
-    const firstSuccessor = currentStarts[index + 1];
-    const nextStart =
-      firstSuccessor !== undefined ? moves[firstSuccessor] : Infinity;
-    const limit = Math.min(oldStart + SLOT_DURATION, nextStart);
-    for (let t = newStart + SLOT_DURATION; t + SLOT_DURATION <= limit; t += SLOT_DURATION) {
-      inserted.push(t);
+  for (let i = 1; i < starts.length; i++) {
+    const a = starts[i - 1];
+    const b = starts[i];
+    const gap = b - (a + SLOT_DURATION);
+    if (gap < SLOT_DURATION) continue;
+
+    const oldA = oldPosOf[a];
+    const oldB = oldPosOf[b];
+    const oldGap = oldB - (oldA + SLOT_DURATION);
+    const isLunchPause =
+      oldGap >= SLOT_DURATION &&
+      oldA + SLOT_DURATION < pauseWindowEnd &&
+      oldB > pauseWindowStart;
+
+    if (!isLunchPause) {
+      // Buco anomalo: riempito per intero, dall'inizio del varco
+      for (let t = a + SLOT_DURATION; t + SLOT_DURATION <= b; t += SLOT_DURATION) {
+        inserted.push(t);
+      }
+    } else if (gap > oldGap) {
+      // Pausa pranzo cresciuta: si riempie solo l'eccesso, dal lato del
+      // turno che si è spostato
+      const count = Math.floor((gap - oldGap) / SLOT_DURATION);
+      const bMovedLater = b > oldB;
+      for (let k = 1; k <= count; k++) {
+        inserted.push(
+          bMovedLater ? b - SLOT_DURATION * k : a + SLOT_DURATION * k
+        );
+      }
     }
   }
   const finalStarts = [...starts, ...inserted].sort((a, b) => a - b);
