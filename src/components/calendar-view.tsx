@@ -31,7 +31,6 @@ import {
   MONTH_NAMES_IT,
 } from "@/lib/schedule";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
@@ -463,6 +462,21 @@ function EditTurnoDialog({
   const currentStart = slotStarts[turnoIndex] ?? 0;
   const followingCount = slotStarts.length - turnoIndex - 1;
 
+  // Orario scelto, regolato a passi di 15 minuti coi pulsanti − / +
+  const [value, setValue] = useState(currentStart);
+  useEffect(() => {
+    if (open) setValue(currentStart);
+  }, [open, currentStart]);
+
+  // Limiti: non prima della fine del turno precedente (o delle 05:00 per il
+  // primo), non così tardi da spingere l'ultimo turno oltre la mezzanotte
+  const minStart =
+    turnoIndex > 0 ? slotStarts[turnoIndex - 1] + SLOT_DURATION : 5 * 60;
+  const maxStart = 24 * 60 - SLOT_DURATION * (slotStarts.length - turnoIndex);
+
+  const step = (delta: number) =>
+    setValue((v) => Math.min(maxStart, Math.max(minStart, v + delta)));
+
   useEffect(() => {
     if (state.ok) onSaved();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -480,23 +494,56 @@ function EditTurnoDialog({
         <form action={formAction} className="space-y-4" key={`${dateKey}-${turnoIndex}`}>
           <input type="hidden" name="date" value={dateKey} />
           <input type="hidden" name="turnoIndex" value={turnoIndex} />
+          <input type="hidden" name="newStart" value={minutesToLabel(value)} />
 
           <div className="space-y-2">
-            <Label htmlFor="newStart">Nuovo orario di inizio</Label>
-            <Input
-              id="newStart"
-              name="newStart"
-              type="time"
-              step={300}
-              required
-              defaultValue={minutesToLabel(currentStart)}
-              className="text-lg font-bold"
-            />
+            <Label>Nuovo orario di inizio</Label>
+            <div className="flex items-center justify-between gap-3 rounded-2xl border border-zinc-800 bg-zinc-950 p-3">
+              <button
+                type="button"
+                onClick={() => step(-15)}
+                disabled={value - 15 < minStart}
+                aria-label="15 minuti prima"
+                className="flex h-14 w-16 shrink-0 cursor-pointer flex-col items-center justify-center rounded-xl border border-zinc-700 text-zinc-200 transition-colors hover:border-neon hover:text-neon active:scale-95 active:bg-neon-faint disabled:cursor-default disabled:opacity-30 disabled:hover:border-zinc-700 disabled:hover:text-zinc-200"
+              >
+                <span className="text-lg font-bold leading-none">−15</span>
+                <span className="mt-0.5 text-[9px] uppercase tracking-wider text-zinc-500">
+                  min
+                </span>
+              </button>
+              <div className="min-w-0 text-center leading-tight">
+                <p className="text-3xl font-extrabold tabular-nums text-neon">
+                  {minutesToLabel(value)}
+                </p>
+                <p className="mt-0.5 text-xs text-zinc-500">
+                  fine {minutesToLabel(value + SLOT_DURATION)}
+                  {value !== currentStart && (
+                    <span className="text-zinc-400">
+                      {" "}
+                      · era {minutesToLabel(currentStart)}
+                    </span>
+                  )}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => step(15)}
+                disabled={value + 15 > maxStart}
+                aria-label="15 minuti dopo"
+                className="flex h-14 w-16 shrink-0 cursor-pointer flex-col items-center justify-center rounded-xl border border-zinc-700 text-zinc-200 transition-colors hover:border-neon hover:text-neon active:scale-95 active:bg-neon-faint disabled:cursor-default disabled:opacity-30 disabled:hover:border-zinc-700 disabled:hover:text-zinc-200"
+              >
+                <span className="text-lg font-bold leading-none">+15</span>
+                <span className="mt-0.5 text-[9px] uppercase tracking-wider text-zinc-500">
+                  min
+                </span>
+              </button>
+            </div>
             <p className="text-xs text-zinc-500">
-              Attuale: {minutesToLabel(currentStart)} -{" "}
-              {minutesToLabel(currentStart + SLOT_DURATION)}.
-              {followingCount > 0 &&
-                ` I ${followingCount === 1 ? "turno successivo si adegua" : `${followingCount} turni successivi si adeguano`} automaticamente, e gli appuntamenti già fissati si spostano con il proprio turno.`}
+              {followingCount > 0
+                ? followingCount === 1
+                  ? "Il turno successivo si adegua automaticamente, e gli appuntamenti già fissati si spostano con il proprio turno."
+                  : `I ${followingCount} turni successivi si adeguano automaticamente, e gli appuntamenti già fissati si spostano con il proprio turno.`
+                : "Gli appuntamenti già fissati su questo turno si spostano con il nuovo orario."}
             </p>
           </div>
 
@@ -506,8 +553,16 @@ function EditTurnoDialog({
             </p>
           )}
 
-          <Button type="submit" className="w-full" disabled={pending}>
-            {pending ? "Salvataggio…" : "Salva orario"}
+          <Button
+            type="submit"
+            className="w-full"
+            disabled={pending || value === currentStart}
+          >
+            {pending
+              ? "Salvataggio…"
+              : value === currentStart
+                ? "Scegli un nuovo orario"
+                : `Sposta alle ${minutesToLabel(value)}`}
           </Button>
         </form>
       </DialogContent>

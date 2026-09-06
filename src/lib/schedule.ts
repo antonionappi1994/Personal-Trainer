@@ -61,7 +61,7 @@ export function shiftDaySchedule(
   newStart: number
 ): { starts: number[] } | { error: string } {
   if (index < 0 || index >= currentStarts.length) return { error: "Turno non valido" };
-  if (newStart % 5 !== 0) return { error: "L'orario deve essere a passi di 5 minuti" };
+  if (newStart % 15 !== 0) return { error: "L'orario deve essere a passi di 15 minuti" };
 
   const prevEnd = index > 0 ? currentStarts[index - 1] + SLOT_DURATION : 0;
   if (newStart < prevEnd)
