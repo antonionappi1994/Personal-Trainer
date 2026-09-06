@@ -390,6 +390,7 @@ export function CalendarView({
         onOpenChange={(o) => !o && setEditTurnoIndex(null)}
         dateKey={dateKey}
         slotStarts={slotStarts}
+        dayAppointments={dayAppointments}
         turnoIndex={editTurnoIndex ?? 0}
         onSaved={() => {
           setEditTurnoIndex(null);
@@ -448,6 +449,7 @@ function EditTurnoDialog({
   onOpenChange,
   dateKey,
   slotStarts,
+  dayAppointments,
   turnoIndex,
   onSaved,
 }: {
@@ -455,6 +457,7 @@ function EditTurnoDialog({
   onOpenChange: (open: boolean) => void;
   dateKey: string;
   slotStarts: number[];
+  dayAppointments: Appointment[];
   turnoIndex: number;
   onSaved: () => void;
 }) {
@@ -468,11 +471,34 @@ function EditTurnoDialog({
     if (open) setValue(currentStart);
   }, [open, currentStart]);
 
-  // Limiti: non prima della fine del turno precedente (o delle 05:00 per il
-  // primo), non così tardi da spingere l'ultimo turno oltre la mezzanotte
-  const minStart =
-    turnoIndex > 0 ? slotStarts[turnoIndex - 1] + SLOT_DURATION : 5 * 60;
+  const bookedStarts = useMemo(
+    () => new Set(dayAppointments.map((a) => a.startMin)),
+    [dayAppointments]
+  );
+
+  // Limite minimo: la fine del turno OCCUPATO precedente più vicino (i turni
+  // vuoti in mezzo si possono "scavalcare": verranno eliminati), o le 05:00.
+  // Limite massimo: l'ultimo turno deve finire entro mezzanotte.
+  const minStart = useMemo(() => {
+    for (let j = turnoIndex - 1; j >= 0; j--) {
+      if (bookedStarts.has(slotStarts[j])) return slotStarts[j] + SLOT_DURATION;
+    }
+    return 5 * 60;
+  }, [turnoIndex, slotStarts, bookedStarts]);
   const maxStart = 24 * 60 - SLOT_DURATION * (slotStarts.length - turnoIndex);
+
+  // Turni vuoti precedenti che verrebbero eliminati con l'orario scelto
+  const removedTurni = useMemo(() => {
+    const removed: { turno: number; start: number }[] = [];
+    if (value < currentStart) {
+      for (let j = 0; j < turnoIndex; j++) {
+        if (slotStarts[j] + SLOT_DURATION > value && !bookedStarts.has(slotStarts[j])) {
+          removed.push({ turno: j + 1, start: slotStarts[j] });
+        }
+      }
+    }
+    return removed;
+  }, [value, currentStart, turnoIndex, slotStarts, bookedStarts]);
 
   const step = (delta: number) =>
     setValue((v) => Math.min(maxStart, Math.max(minStart, v + delta)));
@@ -546,6 +572,18 @@ function EditTurnoDialog({
                 : "Gli appuntamenti già fissati su questo turno si spostano con il nuovo orario."}
             </p>
           </div>
+
+          {removedTurni.length > 0 && (
+            <p className="rounded-xl border border-amber-700/40 bg-amber-950/20 px-4 py-3 text-sm text-amber-400">
+              ⚠️ Anticipando alle {minutesToLabel(value)}{" "}
+              {removedTurni.length === 1
+                ? `il turno ${removedTurni[0].turno} delle ${minutesToLabel(removedTurni[0].start)} (vuoto) verrà eliminato`
+                : `verranno eliminati ${removedTurni.length} turni vuoti (${removedTurni
+                    .map((r) => `${r.turno}° delle ${minutesToLabel(r.start)}`)
+                    .join(", ")})`}{" "}
+              per questo giorno.
+            </p>
+          )}
 
           {state.error && (
             <p className="rounded-xl border border-red-900/60 bg-red-950/40 px-4 py-3 text-sm text-red-400">

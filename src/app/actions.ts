@@ -136,16 +136,21 @@ export async function deleteAppointment(formData: FormData): Promise<void> {
 
 /**
  * Applica un nuovo layout di turni a un giorno: sposta gli appuntamenti
- * esistenti sul turno corrispondente e salva (o rimuove) l'override.
+ * esistenti sul turno corrispondente (secondo `moves`: vecchio orario →
+ * nuovo orario) e salva (o rimuove) l'override.
  */
-async function applyDaySchedule(date: string, oldStarts: number[], newStarts: number[]) {
+async function applyDaySchedule(
+  date: string,
+  moves: Record<number, number>,
+  newStarts: number[]
+) {
   const appointments = await prisma.appointment.findMany({ where: { date } });
   for (const a of appointments) {
-    const idx = oldStarts.indexOf(a.startMin);
-    if (idx !== -1 && newStarts[idx] !== a.startMin) {
+    const next = moves[a.startMin];
+    if (next !== undefined && next !== a.startMin) {
       await prisma.appointment.update({
         where: { id: a.id },
-        data: { startMin: newStarts[idx] },
+        data: { startMin: next },
       });
     }
   }
@@ -176,13 +181,17 @@ export async function updateDaySchedule(
   if (newStart === null) return { error: "Orario non valido" };
   if (!Number.isInteger(turnoIndex)) return { error: "Turno non valido" };
 
-  const override = await prisma.daySchedule.findUnique({ where: { date } });
+  const [override, appointments] = await Promise.all([
+    prisma.daySchedule.findUnique({ where: { date } }),
+    prisma.appointment.findMany({ where: { date }, select: { startMin: true } }),
+  ]);
   const currentStarts = slotStartsForDay(parseStartsJson(override?.starts));
+  const bookedStarts = new Set(appointments.map((a) => a.startMin));
 
-  const result = shiftDaySchedule(currentStarts, turnoIndex, newStart);
+  const result = shiftDaySchedule(currentStarts, turnoIndex, newStart, bookedStarts);
   if ("error" in result) return { error: result.error };
 
-  await applyDaySchedule(date, currentStarts, result.starts);
+  await applyDaySchedule(date, result.moves, result.starts);
   revalidatePath("/");
   return { ok: true };
 }
@@ -198,7 +207,15 @@ export async function resetDaySchedule(
   const currentStarts = parseStartsJson(override?.starts);
   if (!currentStarts) return { ok: true }; // già orari standard
 
-  await applyDaySchedule(date, currentStarts, allSlotStarts());
+  // Ogni turno del layout personalizzato torna al turno standard con lo
+  // stesso numero (il layout custom non può avere più turni dello standard)
+  const defaults = allSlotStarts();
+  const moves: Record<number, number> = {};
+  currentStarts.forEach((start, i) => {
+    if (defaults[i] !== undefined) moves[start] = defaults[i];
+  });
+
+  await applyDaySchedule(date, moves, defaults);
   revalidatePath("/");
   return { ok: true };
 }

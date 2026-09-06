@@ -51,38 +51,60 @@ export function parseStartsJson(json: string | null | undefined): number[] | nul
 
 /**
  * Ricalcola il layout del giorno spostando l'inizio del turno `index` a `newStart`.
- * I turni successivi si adeguano: quelli contigui nel layout attuale restano
- * incollati al precedente (+60), quelli dopo una pausa mantengono il loro orario
- * salvo che il turno precedente non li sovrapponga.
+ *
+ * Posticipo: i turni successivi si adeguano (quelli contigui restano incollati
+ * al precedente, quelli dopo una pausa mantengono l'orario salvo sovrapposizioni).
+ * Anticipo: i turni precedenti VUOTI che verrebbero sovrapposti vengono eliminati
+ * dal giorno; un turno precedente occupato invece blocca l'anticipo.
+ *
+ * Oltre al nuovo layout restituisce `moves`: mappa vecchio orario → nuovo orario
+ * dei turni sopravvissuti, usata per spostare gli appuntamenti col proprio turno.
  */
 export function shiftDaySchedule(
   currentStarts: number[],
   index: number,
-  newStart: number
-): { starts: number[] } | { error: string } {
+  newStart: number,
+  bookedStarts: ReadonlySet<number> = new Set()
+): { starts: number[]; moves: Record<number, number> } | { error: string } {
   if (index < 0 || index >= currentStarts.length) return { error: "Turno non valido" };
   if (newStart % 15 !== 0) return { error: "L'orario deve essere a passi di 15 minuti" };
+  if (newStart < 0) return { error: "Orario non valido" };
 
-  const prevEnd = index > 0 ? currentStarts[index - 1] + SLOT_DURATION : 0;
-  if (newStart < prevEnd)
-    return {
-      error: `Il turno ${index + 1} non può iniziare prima delle ${minutesToLabel(prevEnd)} (fine del turno precedente)`,
-    };
+  // Predecessori: quelli che finiscono entro il nuovo orario restano,
+  // quelli sovrapposti vengono eliminati se vuoti (errore se occupati)
+  const kept: number[] = [];
+  for (let j = 0; j < index; j++) {
+    const start = currentStarts[j];
+    if (start + SLOT_DURATION <= newStart) {
+      kept.push(start);
+    } else if (bookedStarts.has(start)) {
+      return {
+        error: `Il turno ${j + 1} delle ${minutesToLabel(start)} è occupato: non può essere eliminato. Sposta o cancella prima quell'appuntamento.`,
+      };
+    }
+    // sovrapposto ma vuoto: eliminato
+  }
 
-  const starts = [...currentStarts];
-  starts[index] = newStart;
-  for (let i = index + 1; i < starts.length; i++) {
+  const moves: Record<number, number> = {};
+  for (const start of kept) moves[start] = start;
+  moves[currentStarts[index]] = newStart;
+
+  const starts = [...kept, newStart];
+  for (let i = index + 1; i < currentStarts.length; i++) {
     const wasContiguous = currentStarts[i] - currentStarts[i - 1] === SLOT_DURATION;
-    starts[i] = wasContiguous
-      ? starts[i - 1] + SLOT_DURATION
-      : Math.max(currentStarts[i], starts[i - 1] + SLOT_DURATION);
+    const prevNew = starts[starts.length - 1];
+    const next = wasContiguous
+      ? prevNew + SLOT_DURATION
+      : Math.max(currentStarts[i], prevNew + SLOT_DURATION);
+    moves[currentStarts[i]] = next;
+    starts.push(next);
   }
 
   const lastEnd = starts[starts.length - 1] + SLOT_DURATION;
   if (lastEnd > 24 * 60)
     return { error: "Con questo orario l'ultimo turno finirebbe dopo mezzanotte" };
 
-  return { starts };
+  return { starts, moves };
 }
 
 /** Converte "HH:MM" in minuti da mezzanotte, o null se non valido */
