@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1a10">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Mosquito Invasion">
+  <meta name="description" content="Mosquito Invasion: sopravvivi a ondate infinite di zanzare. Browser game in stile survivors, pensato per il telefono.">
+  <title>Mosquito Invasion</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bangers&display=swap">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="game" aria-label="Area di gioco"></canvas>
+
+  <!-- HUD -->
+  <div id="hud" class="hidden">
+    <div class="hud-top">
+      <div class="bar hp"><div class="fill" id="hpFill"></div><span id="hpText">100 / 100</span></div>
+      <div class="bar xp"><div class="fill" id="xpFill"></div><span id="lvlText">LIV 1</span></div>
+      <div class="hud-row">
+        <div class="stat" id="kills">🦟 0</div>
+        <div class="timer" id="timer">00:00</div>
+        <button id="btnPause" aria-label="Pausa">❚❚</button>
+      </div>
+      <div class="slots" id="slots"></div>
+    </div>
+    <div id="wave" class="wave hidden"></div>
+  </div>
+
+  <!-- MENU -->
+  <div id="menu" class="overlay">
+    <div class="panel">
+      <h1 class="title">Mosquito<small>Invasion</small></h1>
+      <p class="tagline">Una sera d'estate. Un giardino. <b>Troppe zanzare.</b><br>Sopravvivi il più a lungo possibile.</p>
+      <button class="btn" id="btnPlay">🦟 GIOCA</button>
+      <div class="record" id="menuRecord"></div>
+      <div class="help">
+        <details>
+          <summary>Come si gioca</summary>
+          <p>📱 <b>Touch:</b> tieni premuto e trascina in qualsiasi punto dello schermo per muoverti.<br>
+             ⌨️ <b>Tastiera:</b> WASD o frecce. <b>P</b> / <b>Esc</b> per la pausa.</p>
+          <p>Le armi attaccano <b>da sole</b>: tu devi solo muoverti, schivare e raccogliere le gemme di esperienza (💎). A ogni livello scegli un potenziamento.</p>
+          <ul class="legend" id="legend"></ul>
+        </details>
+      </div>
+    </div>
+    <button class="icon-btn" id="btnMute" aria-label="Audio">🔊</button>
+  </div>
+
+  <!-- LEVEL UP -->
+  <div id="levelup" class="overlay hidden">
+    <div class="panel">
+      <h2 class="subtitle">⬆️ LIVELLO <span id="luLevel">2</span>!</h2>
+      <p class="muted">Scegli un potenziamento</p>
+      <div class="cards" id="cards"></div>
+    </div>
+  </div>
+
+  <!-- PAUSA -->
+  <div id="pause" class="overlay hidden">
+    <div class="panel">
+      <h2 class="subtitle">PAUSA</h2>
+      <div class="inventory" id="pauseInventory"></div>
+      <button class="btn" id="btnResume">▶ RIPRENDI</button>
+      <button class="btn secondary" id="btnMute2">🔊 Audio</button>
+      <button class="btn secondary" id="btnQuit">🏳️ Abbandona</button>
+    </div>
+  </div>
+
+  <!-- GAME OVER -->
+  <div id="gameover" class="overlay hidden">
+    <div class="panel">
+      <h2 class="subtitle danger">SEI STATO DIVORATO</h2>
+      <p class="muted" id="goFlavor">Le zanzare hanno vinto... per stavolta.</p>
+      <div class="stats">
+        <div><b id="goTime">00:00</b><span>Tempo</span></div>
+        <div><b id="goKills">0</b><span>Zanzare</span></div>
+        <div><b id="goLevel">1</b><span>Livello</span></div>
+      </div>
+      <div class="record" id="goRecord"></div>
+      <button class="btn" id="btnRetry">🔁 RIGIOCA</button>
+      <button class="btn secondary" id="btnMenu">🏠 Menu</button>
+    </div>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>

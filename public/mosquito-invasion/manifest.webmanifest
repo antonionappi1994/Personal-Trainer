@@ -1,0 +1,14 @@
+{
+  "name": "Mosquito Invasion",
+  "short_name": "Mosquito",
+  "description": "Sopravvivi a ondate infinite di zanzare. Browser game in stile survivors.",
+  "start_url": "./index.html",
+  "display": "fullscreen",
+  "orientation": "portrait",
+  "background_color": "#0b1a10",
+  "theme_color": "#0b1a10",
+  "lang": "it",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

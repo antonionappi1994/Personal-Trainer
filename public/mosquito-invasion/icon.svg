@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <rect width="128" height="128" rx="28" fill="#12301b"/>
+  <circle cx="64" cy="64" r="44" fill="none" stroke="#9ef01a" stroke-width="6"/>
+  <g transform="translate(64 64) rotate(-30)">
+    <g stroke="#1a1a1a" stroke-width="2.5" stroke-linecap="round" fill="none">
+      <path d="M0 0 Q6 -14 12 -26"/><path d="M0 0 Q-4 -16 -6 -28"/><path d="M0 0 Q-12 -12 -18 -22"/>
+      <path d="M0 0 Q6 14 12 26"/><path d="M0 0 Q-4 16 -6 28"/><path d="M0 0 Q-12 12 -18 22"/>
+    </g>
+    <ellipse cx="-16" cy="0" rx="19" ry="8" fill="#5b5f6b"/>
+    <circle r="10" fill="#3f424b"/>
+    <circle cx="14" cy="0" r="7" fill="#3f424b"/>
+    <circle cx="16" cy="-3" r="2.2" fill="#ff2d2d"/><circle cx="16" cy="3" r="2.2" fill="#ff2d2d"/>
+    <path d="M20 0 L38 0" stroke="#1a1a1a" stroke-width="3" stroke-linecap="round"/>
+    <g fill="rgba(220,235,255,0.5)" stroke="#fff" stroke-width="1.2">
+      <ellipse cx="-16" cy="-11" rx="20" ry="6.5" transform="rotate(-25 -16 -11)"/>
+      <ellipse cx="-16" cy="11" rx="20" ry="6.5" transform="rotate(25 -16 11)"/>
+    </g>
+  </g>
+  <line x1="34" y1="94" x2="94" y2="34" stroke="#ef233c" stroke-width="7" stroke-linecap="round"/>
+</svg>

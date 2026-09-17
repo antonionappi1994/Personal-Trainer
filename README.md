@@ -13,6 +13,17 @@ Applicazione web gestionale per Personal Trainer, ottimizzata **Mobile-First** (
 - 🖨️ **Report stampabile** — scheda cliente con logo, storico presenze e andamento parametri, ottimizzata per stampa/PDF (sfondo bianco, testo nero via `@media print`)
 - 📷 **Link Instagram** sempre presente: [@pt_mattia_amitrano](https://www.instagram.com/pt_mattia_amitrano)
 
+## 🦟 Mosquito Invasion (mini-gioco)
+
+Browser game mobile in stile *survivors* incluso nel progetto, raggiungibile su **`/mosquito-invasion`** senza login (o aprendo direttamente `public/mosquito-invasion/index.html`).
+
+- Sopravvivi a ondate crescenti di zanzare: comune, tigre, sciame, zanzarone, anofele e la **Zanzara Regina** (boss ogni 3 minuti)
+- 7 armi automatiche (paletta, spray, zampirone, racchetta elettrica, candela alla citronella, zanzariera, ultrasuoni) e 8 potenziamenti passivi, ciascuno con 5 livelli
+- Raccogli le gemme di esperienza per salire di livello e scegliere tra 3 potenziamenti
+- Controlli: joystick virtuale (tocca e trascina) su mobile, WASD/frecce su desktop, `P`/`Esc` per la pausa
+- Record salvato in locale, installabile come web app (manifest PWA)
+- Nessuna dipendenza: canvas 2D e DOM in `public/mosquito-invasion/`
+
 ## Stack
 
 - **Next.js 15** (App Router, Server Actions, Turbopack)

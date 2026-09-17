@@ -36,7 +36,7 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
-    // Proteggi tutto tranne asset statici e file pubblici
-    "/((?!_next/static|_next/image|favicon.ico|logo.png|.*\\.(?:svg|png|jpg|jpeg|ico)$).*)",
+    // Proteggi tutto tranne asset statici, file pubblici e il gioco Mosquito Invasion
+    "/((?!_next/static|_next/image|favicon.ico|logo.png|mosquito-invasion|.*\\.(?:svg|png|jpg|jpeg|ico)$).*)",
   ],
 };
