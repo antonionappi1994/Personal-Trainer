@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Una "parola" con la lettera centrale evidenziata e le guide di lettura -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- guide orizzontali -->
+    <path android:fillColor="#FF5A5D6E" android:pathData="M30,38h48v2h-48z" />
+    <path android:fillColor="#FF5A5D6E" android:pathData="M30,68h48v2h-48z" />
+    <!-- tacche verticali -->
+    <path android:fillColor="#FFE53935" android:pathData="M50,34h3v6h-3z" />
+    <path android:fillColor="#FFE53935" android:pathData="M50,68h3v6h-3z" />
+    <!-- lettere -->
+    <path android:fillColor="#FFF2F2F5" android:pathData="M32,46h14v16h-14z" />
+    <path android:fillColor="#FFE53935" android:pathData="M48,46h7v16h-7z" />
+    <path android:fillColor="#FFF2F2F5" android:pathData="M57,46h19v16h-19z" />
+</vector>
