@@ -65,7 +65,7 @@ object Tokenizer {
             chapters.removeAt(chapters.lastIndex)
         }
         if (words.isNotEmpty() && (chapters.isEmpty() || chapters.first().startIndex > 0)) {
-            chapters.add(0, Chapter("Inizio", 0))
+            chapters.add(0, Chapter("", 0))
         }
         return BookText(words.toTypedArray(), paragraphEnds, chapters)
     }

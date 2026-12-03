@@ -62,6 +62,6 @@ class TokenizerTest {
     @Test
     fun addsInitialChapterWhenMissing() {
         val text = Tokenizer.tokenize(sequenceOf("prima riga", "${Tokenizer.CHAPTER_MARK}Capitolo", "seconda"))
-        assertEquals(listOf("Inizio" to 0, "Capitolo" to 2), text.chapters.map { it.title to it.startIndex })
+        assertEquals(listOf("" to 0, "Capitolo" to 2), text.chapters.map { it.title to it.startIndex })
     }
 }

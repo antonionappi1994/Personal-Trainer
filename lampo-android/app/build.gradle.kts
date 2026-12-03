@@ -4,10 +4,17 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-val robolectricAndroid by configurations.creating
+// Jar di Android per Robolectric, scaricati da Gradle (un configuration per versione,
+// altrimenti Gradle ne terrebbe solo una).
+val robolectricSdks = listOf("14-robolectric-10818077-i7", "15-robolectric-12650502-i7")
+val robolectricConfigs = robolectricSdks.map { v ->
+    configurations.create("robolectric_" + v.substringBefore('-')) { isTransitive = false }.also {
+        dependencies.add(it.name, "org.robolectric:android-all-instrumented:$v")
+    }
+}
 val robolectricDir = layout.buildDirectory.dir("robolectric-jars")
 val robolectricJars = tasks.register<Copy>("robolectricJars") {
-    from(robolectricAndroid)
+    robolectricConfigs.forEach { from(it) }
     into(robolectricDir)
 }
 
@@ -83,9 +90,7 @@ dependencies {
     implementation("org.jsoup:jsoup:1.18.3")
 
     testImplementation("junit:junit:4.13.2")
-    testImplementation("org.robolectric:robolectric:4.16")
-    robolectricAndroid("org.robolectric:android-all-instrumented:14-robolectric-10818077-i7") { isTransitive = false }
-    robolectricAndroid("org.robolectric:android-all-instrumented:15-robolectric-12650502-i7") { isTransitive = false }
+    testImplementation("org.robolectric:robolectric:4.14.1")
     testImplementation("androidx.test:core:1.6.1")
     testImplementation(composeBom)
     testImplementation("androidx.compose.ui:ui-test-junit4")

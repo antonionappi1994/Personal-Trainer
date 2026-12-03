@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import app.lampo.data.BookImporter
+import app.lampo.reader.Tokenizer
 import app.lampo.data.BookFormat
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.PDPage
@@ -99,8 +100,8 @@ class AppSmokeTest {
         assertEquals(BookFormat.PDF, book.format)
         val text = app.repository.textFile(id).readText()
         assertTrue(text, text.contains("straordinariamente"))
-        assertTrue(app.repository.textFile(id).let { app.lampo.reader.Tokenizer.readCache(it) }.words.contains("straordinariamente"))
-        assertTrue(text, text.contains("\u0001Pagina 2"))
+        assertTrue(Tokenizer.readCache(app.repository.textFile(id)).words.contains("straordinariamente"))
+        assertTrue(text, text.contains("\u0001\u00022"))
 
         // Reimportare lo stesso file non crea un duplicato.
         assertEquals(id, BookImporter.import(app, app.repository, Uri.fromFile(pdf)) {})

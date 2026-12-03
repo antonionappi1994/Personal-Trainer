@@ -33,7 +33,7 @@ object TxtParser {
         }.map(TextClean::normalize).filter { it.isNotEmpty() }
 
         val chapters = ArrayList<ParsedChapter>()
-        var currentTitle = "Inizio"
+        var currentTitle = ""
         var current = ArrayList<String>()
         for (p in paragraphs) {
             if (chapterHeading.matches(p)) {

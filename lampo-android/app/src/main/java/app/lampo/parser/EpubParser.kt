@@ -86,7 +86,7 @@ object EpubParser {
             val chapterTitle = tocTitles[item.path]
                 ?: body.selectFirst("h1, h2, h3")?.text()?.let(TextClean::normalize)?.takeIf { it.isNotEmpty() }
                 ?: doc.title().let(TextClean::normalize).takeIf { it.isNotEmpty() && it != title }
-                ?: "Sezione ${chapters.size + 1}"
+                ?: ""
             chapters += ParsedChapter(chapterTitle, paragraphs)
         }
         if (chapters.isEmpty()) throw BookParseException(ParseError.NO_TEXT)

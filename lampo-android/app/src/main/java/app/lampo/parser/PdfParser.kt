@@ -48,7 +48,7 @@ object PdfParser {
                     .filter { it.isNotEmpty() }
                 if (paragraphs.isNotEmpty()) {
                     words += paragraphs.sumOf { it.count { c -> c == ' ' } + 1 }
-                    chapters += ParsedChapter("Pagina $page", paragraphs)
+                    chapters += ParsedChapter(pageTitle(page), paragraphs)
                 }
             }
             if (words < 5) {

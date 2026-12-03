@@ -1,6 +1,15 @@
 package app.lampo.parser
 
+/**
+ * Un capitolo. [title] vuoto = sezione senza nome (l'interfaccia mostra "Sezione N");
+ * un titolo che inizia con [PAGE_TITLE_PREFIX] seguito da un numero è una pagina PDF
+ * (l'interfaccia mostra "Pagina N" nella lingua dell'utente).
+ */
 class ParsedChapter(val title: String, val paragraphs: List<String>)
+
+const val PAGE_TITLE_PREFIX = "\u0002"
+
+fun pageTitle(page: Int): String = PAGE_TITLE_PREFIX + page
 
 class ParsedBook(
     val title: String?,
