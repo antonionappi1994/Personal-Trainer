@@ -1,43 +1,52 @@
-# Lampo — lettore rapido per Android
+# Lampo — lettura veloce per Android
 
-App Android per leggere ebook **EPUB**, **PDF** e file **TXT** una parola alla volta
-(tecnica RSVP), alla velocità che scegli tu.
+Lampo mostra ebook, PDF e articoli **una parola alla volta** (RSVP), con la lettera di
+fissazione sempre nello stesso punto, alla velocità che scegli.
+
+ID applicazione: `app.lampo.reader` · minSdk 26 · targetSdk 36 · lingue: inglese e italiano.
 
 ## Funzioni
 
-- **Una parola alla volta**, con la lettera su cui fissare lo sguardo evidenziata in rosso e
-  sempre nella stessa posizione, così l'occhio non deve muoversi.
-- **Velocità regolabile** da 100 a 1000 parole al minuto (slider e pulsanti −/+ a passi di 25).
-- **Pause intelligenti**: un po' più lunghe su virgole, fine frase e fine paragrafo, e sulle parole lunghe.
-- **Avvio graduale**: le prime parole dopo l'avvio sono più lente.
-- **In pausa** compare il testo intorno alla parola corrente: tocca una parola per saltarci.
-- Frase precedente/successiva, barra di avanzamento con tempo rimanente.
-- **Indice**: capitoli per gli EPUB, pagine per i PDF.
-- **Libreria** con l'avanzamento di ogni libro; la posizione viene salvata in automatico.
-- Tema chiaro/scuro/di sistema, dimensione del testo regolabile, schermo sempre acceso durante la lettura.
-- Apertura diretta da file manager ("Apri con…") o con "Condividi".
-
-Il testo viene estratto una volta sola all'importazione e salvato nella memoria dell'app.
-I PDF scansionati (solo immagini, senza testo selezionabile) non sono supportati.
+- **Lettura lampo** da 100 a 1200 ppm, 1–3 parole per lampo, pause sulla punteggiatura,
+  partenza dolce, gesti (tocco, scorrimento) e tasti del volume.
+- **Vista pagina** sulla stessa posizione, con "Lampo da qui".
+- **Formati:** EPUB (copertine, rilevamento DRM), PDF (indice dal sommario, rimozione di
+  intestazioni e numeri di pagina, OCR sul dispositivo per i PDF scansionati), MOBI/AZW3,
+  FB2, DOCX, TXT, HTML; **articoli web** da link condiviso; testo condiviso o selezionato.
+- **Libreria** con copertine generate, ricerca, ordinamento, "Continua a leggere";
+  segnalibri, indice e ricerca nel libro.
+- **Progressi:** obiettivo giornaliero, serie di giorni, statistiche, test di velocità e
+  comprensione, modalità allenamento.
+- **Accessibilità:** temi Carta/Seppia/Notte/Abisso, Literata, Atkinson Hyperlegible,
+  OpenDyslexic, TalkBack, layout per tablet.
+- **Lampo Pro** (acquisto unico `lampo_pro` con Google Play Billing): libreria illimitata,
+  fino a 1200 ppm, gruppi di parole, allenamento, OCR, temi e caratteri extra, statistiche
+  complete, backup. La versione gratuita: 3 libri, 500 ppm.
+- Sezioni nell'app: informativa sulla privacy, licenze open source, introduzione,
+  backup/ripristino, lingua dell'app.
 
 ## Compilazione
 
-Servono JDK 17+ e l'Android SDK (piattaforma 35).
+Servono JDK 17+ e l'Android SDK (piattaforma 36).
 
 ```bash
-cd flashread-android
+cd lampo-android
 echo "sdk.dir=/percorso/android-sdk" > local.properties
-./gradlew assembleRelease     # APK in app/build/outputs/apk/release/
-./gradlew testDebugUnitTest   # test (parser, temporizzazione, interfaccia con Robolectric)
+./gradlew testDebugUnitTest          # test (Robolectric, anche dell'interfaccia)
+./gradlew bundleRelease              # AAB per Google Play
+./gradlew assembleRelease            # APK
 ```
 
-L'APK release è firmato con la chiave di debug della macchina che lo compila, così si può
-installare direttamente. Un APK compilato su un'altra macchina ha una firma diversa: per
-installarlo sopra una versione precedente bisogna prima disinstallare quella.
+La release viene firmata con la chiave indicata in `keystore.properties` (non versionato:
+`storeFile`, `storePassword`, `keyAlias`, `keyPassword`); senza quel file usa la chiave di debug.
 
-## Struttura
+## Materiale per lo store
 
-- `parser/` — estrazione del testo: `EpubParser` (jsoup), `PdfParser` (PdfBox-Android), `TxtParser`
-- `reader/` — suddivisione in parole (`Tokenizer`), regole di temporizzazione (`Rsvp`), `ReaderViewModel`
-- `data/` — libreria e impostazioni (`BookRepository`), importazione dei file (`BookImporter`)
-- `ui/` — schermate Compose: libreria e lettore
+In `store/`: screenshot, feature graphic, icona, video, testi della scheda (IT/EN),
+informativa sulla privacy e la guida **[PUBBLICAZIONE.md](store/PUBBLICAZIONE.md)**.
+Si rigenerano dall'app vera con:
+
+```bash
+./gradlew testDebugUnitTest -Pstore --tests 'app.lampo.store.*'
+python3 store/tools/make_store_assets.py && store/tools/make_video.sh
+```

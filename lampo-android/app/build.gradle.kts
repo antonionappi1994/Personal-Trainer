@@ -86,6 +86,8 @@ android {
             test.dependsOn(robolectricJars)
             // Ogni classe in una JVM nuova: le finestre Compose di Robolectric non trapelano tra i test.
             test.forkEvery = 1
+            // Screenshot per lo store: ./gradlew testDebugUnitTest -Pstore --tests 'app.lampo.store.*'
+            if (project.hasProperty("store")) test.systemProperty("lampo.store", "true")
             test.systemProperty("robolectric.offline", "true")
             test.systemProperty("robolectric.dependency.dir", robolectricDir.get().asFile.absolutePath)
         }

@@ -3,6 +3,7 @@ package app.lampo.ui.components
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -11,6 +12,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
@@ -22,6 +24,8 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
@@ -54,10 +58,8 @@ fun WordDisplay(
     val before = if (pivot >= 0) text.substring(0, pivot) else text
     val center = if (pivot >= 0) text.substring(pivot, pivot + 1) else ""
     val after = if (pivot >= 0) text.substring(pivot + 1) else ""
-    // Rimpicciolisce i testi lunghi per farli stare nello schermo.
-    val limit = if (single) 11 else 18
-    val scale = if (text.length > limit) limit.toFloat() / text.length else 1f
-    val style = TextStyle(fontFamily = fontFamily, fontSize = (fontSizeSp * scale).sp)
+    val baseStyle = TextStyle(fontFamily = fontFamily, fontSize = fontSizeSp.sp)
+    val measurer = rememberTextMeasurer()
     val textColor = MaterialTheme.colorScheme.onBackground
     val pivotColor = if (highlight) colors.pivot else textColor
     val glowAlpha by animateFloatAsState(if (playing) 1f else 0.45f, tween(400), label = "glow")
@@ -81,6 +83,23 @@ fun WordDisplay(
             },
     ) {
         Guide(colors.guide, if (highlight) colors.pivot else colors.guide, anchor, top = true)
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+        // Rimpicciolisce solo le parole che altrimenti uscirebbero dallo schermo,
+        // mantenendo ferma la lettera di fissazione.
+        val widthPx = constraints.maxWidth.toFloat()
+        val margin = with(LocalDensity.current) { 12.dp.toPx() }
+        val style = remember(text, fontSizeSp, fontFamily, widthPx) {
+            fun w(t: String) = if (t.isEmpty()) 0f else measurer.measure(t, baseStyle, softWrap = false, maxLines = 1).size.width.toFloat()
+            val scale = if (pivot >= 0) {
+                val half = w(center) / 2f
+                val left = w(before) + half
+                val right = w(after) + half
+                minOf(1f, (widthPx * anchor - margin) / left.coerceAtLeast(1f), (widthPx * (1 - anchor) - margin) / right.coerceAtLeast(1f))
+            } else {
+                minOf(1f, (widthPx - 2 * margin) / w(text).coerceAtLeast(1f))
+            }
+            baseStyle.copy(fontSize = (fontSizeSp * scale.coerceAtLeast(0.3f)).sp)
+        }
         Layout(
             content = {
                 Text(before, style = style, color = textColor, maxLines = 1, softWrap = false)
@@ -99,6 +118,7 @@ fun WordDisplay(
                 placeables[1].place(startX + placeables[0].width, 0)
                 placeables[2].place(startX + placeables[0].width + placeables[1].width, 0)
             }
+        }
         }
         Guide(colors.guide, if (highlight) colors.pivot else colors.guide, anchor, top = false)
     }

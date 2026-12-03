@@ -7,3 +7,7 @@
 # Dipendenze opzionali di jsoup
 -dontwarn com.google.re2j.**
 -dontwarn org.jspecify.annotations.**
+
+# I nomi delle enum sono salvati nelle preferenze, nella libreria e nei backup:
+# devono restare uguali tra una versione e l'altra.
+-keepclassmembers enum app.lampo.** { <fields>; }
