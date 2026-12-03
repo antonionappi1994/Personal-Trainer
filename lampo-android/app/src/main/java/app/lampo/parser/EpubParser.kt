@@ -15,7 +15,10 @@ import java.util.zip.ZipFile
 /** Estrae titolo, autore e testo (capitolo per capitolo) da un file EPUB 2/3. */
 object EpubParser {
 
-    private class ManifestItem(val path: String, val mediaType: String, val properties: String)
+    private class ManifestItem(val id: String, val href: String, val path: String, val mediaType: String, val properties: String)
+
+    /** Algoritmi di offuscamento dei font: non sono DRM, il testo resta leggibile. */
+    private val fontObfuscation = setOf("http://www.idpf.org/2008/embedding", "http://ns.adobe.com/pdf/enc#RC")
 
     private val blockTags = setOf(
         "p", "div", "section", "article", "aside", "header", "footer", "main", "nav",
@@ -34,10 +37,13 @@ object EpubParser {
 
     private fun parse(zip: ZipFile): ParsedBook {
         val entries = zip.entries().asSequence().associateBy { it.name.lowercase() }
-        fun read(path: String): String? {
+        fun readBytes(path: String): ByteArray? {
             val entry = zip.getEntry(path) ?: entries[path.lowercase()] ?: return null
-            return zip.getInputStream(entry).use { it.readBytes().toString(Charsets.UTF_8) }
+            return zip.getInputStream(entry).use { it.readBytes() }
         }
+        fun read(path: String): String? = readBytes(path)?.toString(Charsets.UTF_8)
+
+        checkDrm(entries.containsKey("meta-inf/rights.xml"), read("META-INF/encryption.xml"))
 
         val container = read("META-INF/container.xml")
             ?: throw BookParseException(ParseError.CORRUPT, "missing container.xml")
@@ -54,6 +60,8 @@ object EpubParser {
         val manifest = LinkedHashMap<String, ManifestItem>()
         opf.allElements.filter { local(it) == "item" }.forEach {
             manifest[it.attr("id")] = ManifestItem(
+                id = it.attr("id"),
+                href = it.attr("href"),
                 path = resolve(opfDir, it.attr("href")),
                 mediaType = it.attr("media-type"),
                 properties = it.attr("properties"),
@@ -90,7 +98,39 @@ object EpubParser {
             chapters += ParsedChapter(chapterTitle, paragraphs)
         }
         if (chapters.isEmpty()) throw BookParseException(ParseError.NO_TEXT)
-        return ParsedBook(title, author, chapters)
+        val cover = findCover(metadata, manifest)?.let { readBytes(it.path) }?.takeIf { it.isNotEmpty() }
+        return ParsedBook(title, author, chapters, cover)
+    }
+
+    /** DRM: `rights.xml` (Adobe), o risorse cifrate con algoritmi diversi dall'offuscamento dei font. */
+    internal fun checkDrm(hasRights: Boolean, encryptionXml: String?) {
+        if (hasRights) throw BookParseException(ParseError.DRM_PROTECTED, "META-INF/rights.xml")
+        if (encryptionXml == null) return
+        val doc = xml(encryptionXml)
+        for (data in doc.allElements.filter { local(it) == "encrypteddata" }) {
+            val algorithm = data.allElements.firstOrNull { local(it) == "encryptionmethod" }?.attr("Algorithm")?.trim()
+            if (algorithm !in fontObfuscation) {
+                throw BookParseException(ParseError.DRM_PROTECTED, "encrypted resources: $algorithm")
+            }
+        }
+    }
+
+    /**
+     * Copertina: voce del manifest con `properties="cover-image"` (EPUB 3), quella indicata
+     * da `<meta name="cover" content="ID">` (EPUB 2), o un'immagine con "cover" nell'id o nel percorso.
+     */
+    private fun findCover(metadata: Element?, manifest: Map<String, ManifestItem>): ManifestItem? {
+        fun isImage(item: ManifestItem) = item.mediaType.startsWith("image/") ||
+            item.path.substringAfterLast('.').lowercase() in setOf("jpg", "jpeg", "png", "gif", "webp", "bmp")
+        manifest.values.firstOrNull { "cover-image" in it.properties.split(' ') }?.let { return it }
+        val metaCover = metadata?.allElements?.firstOrNull { local(it) == "meta" && it.attr("name") == "cover" }?.attr("content")
+        if (!metaCover.isNullOrEmpty()) {
+            val item = manifest[metaCover] ?: manifest.values.firstOrNull { it.href == metaCover }
+            if (item != null && isImage(item)) return item
+        }
+        return manifest.values.firstOrNull {
+            isImage(it) && ("cover" in it.id.lowercase() || "cover" in it.href.lowercase())
+        }
     }
 
     private fun readNavToc(html: String, baseDir: String, out: MutableMap<String, String>) {

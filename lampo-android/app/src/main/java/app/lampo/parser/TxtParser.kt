@@ -13,12 +13,24 @@ object TxtParser {
         RegexOption.IGNORE_CASE,
     )
 
-    fun parse(file: File, fallbackTitle: String): ParsedBook {
-        val text = decode(file.readBytes()).replace("\r\n", "\n").replace('\r', '\n')
+    fun parse(file: File, fallbackTitle: String): ParsedBook = parseText(decode(file.readBytes()), fallbackTitle)
+
+    /** Come [parse], partendo da testo già decodificato. */
+    internal fun parseText(rawText: String, title: String?): ParsedBook {
+        val paragraphs = splitParagraphs(rawText)
+        return parseParagraphs(paragraphs, title)
+    }
+
+    /**
+     * Divide il testo in paragrafi: senza righe vuote ogni riga è un paragrafo, altrimenti
+     * ogni blocco separato da righe vuote (con le righe a capo "rigido" riunite).
+     */
+    internal fun splitParagraphs(rawText: String): List<String> {
+        val text = rawText.removePrefix("\uFEFF").replace("\r\n", "\n").replace('\r', '\n')
         val blocks = text.split(Regex("\\n[ \\t]*\\n+"))
         // Se non ci sono righe vuote, ogni riga è un paragrafo; altrimenti
         // le righe dentro un blocco sono testo a capo "rigido" da riunire.
-        val paragraphs: List<String> = if (blocks.size < 3) {
+        return if (blocks.size < 3) {
             text.lines()
         } else {
             blocks.flatMap { block ->
@@ -31,7 +43,9 @@ object TxtParser {
                 }
             }
         }.map(TextClean::normalize).filter { it.isNotEmpty() }
+    }
 
+    private fun parseParagraphs(paragraphs: List<String>, title: String?): ParsedBook {
         val chapters = ArrayList<ParsedChapter>()
         var currentTitle = ""
         var current = ArrayList<String>()
@@ -47,7 +61,7 @@ object TxtParser {
         }
         if (current.isNotEmpty()) chapters += ParsedChapter(currentTitle, current)
         if (chapters.isEmpty()) throw BookParseException(ParseError.NO_TEXT)
-        return ParsedBook(fallbackTitle, null, chapters)
+        return ParsedBook(title, null, chapters)
     }
 
     internal fun decode(bytes: ByteArray): String {

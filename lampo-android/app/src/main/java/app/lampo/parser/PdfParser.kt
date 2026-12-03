@@ -3,13 +3,16 @@ package app.lampo.parser
 import com.tom_roush.pdfbox.io.MemoryUsageSetting
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.encryption.InvalidPasswordException
+import com.tom_roush.pdfbox.pdmodel.interactive.documentnavigation.outline.PDOutlineItem
 import com.tom_roush.pdfbox.text.PDFTextStripper
 import java.io.File
 
-/** Estrae il testo di un PDF pagina per pagina (ogni pagina è una voce dell'indice). */
+/**
+ * Estrae il testo di un PDF. Se il PDF ha un sommario (outline) i capitoli seguono le sue
+ * voci, altrimenti ogni pagina è una voce dell'indice. Intestazioni e piè di pagina ripetuti
+ * sono rimossi prima di ricomporre i paragrafi (vedi [PdfCleanup]).
+ */
 object PdfParser {
-    private const val PARAGRAPH = ' '
-    private val hyphenatedBreak = Regex("(\\p{L})[-\\u00AD]\\n(\\p{Ll})")
 
     fun parse(file: File, onProgress: (page: Int, total: Int) -> Unit): ParsedBook {
         val document = try {
@@ -25,13 +28,12 @@ object PdfParser {
             val stripper = PDFTextStripper().apply {
                 lineSeparator = "\n"
                 paragraphStart = ""
-                paragraphEnd = PARAGRAPH.toString()
+                paragraphEnd = PdfPageLines.PARAGRAPH.toString()
                 pageStart = ""
                 pageEnd = ""
             }
             val total = doc.numberOfPages
-            val chapters = ArrayList<ParsedChapter>(total)
-            var words = 0
+            val pages = ArrayList<PdfPageLines>(total)
             for (page in 1..total) {
                 onProgress(page, total)
                 stripper.startPage = page
@@ -41,24 +43,45 @@ object PdfParser {
                 } catch (e: Exception) {
                     ""
                 }
-                val paragraphs = raw
-                    .replace(hyphenatedBreak, "$1$2")
-                    .split(PARAGRAPH)
-                    .map { TextClean.normalize(it) }
-                    .filter { it.isNotEmpty() }
-                if (paragraphs.isNotEmpty()) {
-                    words += paragraphs.sumOf { it.count { c -> c == ' ' } + 1 }
-                    chapters += ParsedChapter(pageTitle(page), paragraphs)
-                }
+                pages += PdfPageLines.from(raw)
             }
-            if (words < 5) {
+            val mask = PdfCleanup.keepMask(pages.map { it.lines })
+            val paragraphs = pages.mapIndexed { i, p -> p.paragraphs(mask[i]) }
+            val words = paragraphs.sumOf { ps -> ps.sumOf { it.count { c -> c == ' ' } + 1 } }
+            // (Quasi) nessun testo: PDF scansionato, l'app lo passerà all'OCR.
+            if (words < 5 || words < total * 2) {
                 throw BookParseException(ParseError.SCANNED_PDF)
+            }
+            val starts = try {
+                outlineStarts(doc)
+            } catch (e: Exception) {
+                emptyList()
             }
             return ParsedBook(
                 title = info?.title?.let(TextClean::normalize)?.takeIf { it.isNotEmpty() },
                 author = info?.author?.let(TextClean::normalize)?.takeIf { it.isNotEmpty() },
-                chapters = chapters,
+                chapters = PdfCleanup.buildChapters(paragraphs, starts),
             )
         }
+    }
+
+    /** Voci di primo e secondo livello del sommario → (pagina 0-based, titolo). */
+    private fun outlineStarts(doc: PDDocument): List<Pair<Int, String>> {
+        val outline = doc.documentCatalog?.documentOutline ?: return emptyList()
+        val out = ArrayList<Pair<Int, String>>()
+        fun add(item: PDOutlineItem) {
+            val page = try {
+                item.findDestinationPage(doc)
+            } catch (e: Exception) {
+                null
+            } ?: return
+            val index = doc.pages.indexOf(page)
+            if (index >= 0) out += index to TextClean.normalize(item.title.orEmpty())
+        }
+        for (item in outline.children()) {
+            add(item)
+            for (child in item.children()) add(child)
+        }
+        return out
     }
 }
