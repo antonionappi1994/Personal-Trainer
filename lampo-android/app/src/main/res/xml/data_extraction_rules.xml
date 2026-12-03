@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Backup automatico di Android: libreria, progressi, statistiche e impostazioni. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <include domain="sharedpref" path="." />
+        <include domain="file" path="books/" />
+        <include domain="file" path="covers/" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="sharedpref" path="." />
+        <include domain="file" path="books/" />
+        <include domain="file" path="covers/" />
+    </device-transfer>
+</data-extraction-rules>

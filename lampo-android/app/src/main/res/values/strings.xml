@@ -1,4 +1,248 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Lampo</string>
+    <string name="app_name" translatable="false">Lampo</string>
+    <string name="process_text_label">Flash-read in Lampo</string>
+
+    <!-- Common -->
+    <string name="ok">OK</string>
+    <string name="cancel">Cancel</string>
+    <string name="close">Close</string>
+    <string name="back">Back</string>
+    <string name="done">Done</string>
+    <string name="delete">Delete</string>
+    <string name="next">Next</string>
+    <string name="skip">Skip</string>
+    <string name="search">Search</string>
+    <string name="version">Version %1$s</string>
+    <string name="wpm_unit">words per minute</string>
+    <string name="wpm_value">%1$d wpm</string>
+    <string name="minutes_short">%1$d min</string>
+    <string name="hours_minutes_short">%1$d h %2$d min</string>
+    <string name="less_than_minute">&lt; 1 min</string>
+
+    <!-- Tabs -->
+    <string name="tab_library">Library</string>
+    <string name="tab_progress">Progress</string>
+    <string name="tab_settings">Settings</string>
+
+    <!-- Library -->
+    <string name="shelf">Your shelf</string>
+    <plurals name="books_count">
+        <item quantity="one">%d book</item>
+        <item quantity="other">%d books</item>
+    </plurals>
+    <string name="books_free_count">%1$d of %2$d books</string>
+    <string name="search_library">Search title or author</string>
+    <string name="sort">Sort</string>
+    <string name="sort_recent">Recent</string>
+    <string name="sort_title">Title</string>
+    <string name="sort_author">Author</string>
+    <string name="sort_progress">Progress</string>
+    <string name="continue_reading">Continue reading</string>
+    <string name="continue_meta">%1$d%% · %2$s left</string>
+    <string name="resume">Resume</string>
+    <string name="finished">Finished</string>
+    <string name="today_minutes">%1$d of %2$d minutes today</string>
+    <string name="goal_hint">A few minutes a day builds the habit.</string>
+    <string name="goal_reached">Daily goal reached. Nice!</string>
+    <string name="empty_title">Your library is empty</string>
+    <string name="empty_text">Add an ebook, a PDF or a web article — or share a link to Lampo from your browser.</string>
+    <string name="add_book">Add</string>
+    <string name="add_title">Add something to read</string>
+    <string name="add_file">File</string>
+    <string name="add_file_desc">EPUB, PDF, MOBI, AZW3, FB2, DOCX, TXT, HTML</string>
+    <string name="add_link">Web article</string>
+    <string name="add_link_desc">Paste a link: Lampo keeps only the text</string>
+    <string name="add_clipboard">Copied text</string>
+    <string name="add_clipboard_desc">Read what you copied to the clipboard</string>
+    <string name="clipboard_empty">The clipboard contains no text</string>
+    <string name="link_hint">Link to the article</string>
+    <string name="read_action">Read</string>
+    <string name="delete_title">Delete book?</string>
+    <string name="delete_text">\"%1$s\" will be removed from the library together with its progress and bookmarks.</string>
+    <string name="library_full">The free version holds up to 3 books. Delete one or unlock unlimited books with Pro.</string>
+
+    <!-- Import -->
+    <string name="import_title">Importing</string>
+    <string name="import_reading">Opening the file…</string>
+    <string name="import_downloading">Downloading the article…</string>
+    <string name="import_extracting">Extracting the text…</string>
+    <string name="import_extracting_pages">Extracting text: page %1$d of %2$d</string>
+    <string name="import_ocr">Recognising text: page %1$d of %2$d</string>
+    <string name="import_preparing">Preparing for reading…</string>
+    <string name="import_failed">Couldn\'t open it</string>
+    <string name="error_corrupt">The file is damaged or isn\'t a valid ebook.</string>
+    <string name="error_drm">This book is protected by DRM (copy protection). Lampo can only open DRM-free books: many stores and publishers sell them, and so does your library of personal documents.</string>
+    <string name="error_password">The PDF is password protected. Remove the password and try again.</string>
+    <string name="error_no_text">No readable text was found in this file.</string>
+    <string name="error_scanned">This PDF contains only images of pages and no text could be recognised.</string>
+    <string name="error_unsupported">This format is not supported. Try EPUB, PDF, MOBI, AZW3, FB2, DOCX, TXT or HTML.</string>
+    <string name="error_read">The file could not be read.</string>
+    <string name="error_network">The page could not be downloaded. Check your connection and the link.</string>
+    <string name="error_too_large">The file is too large to open on this device.</string>
+    <string name="ocr_pro_title">Scanned PDF</string>
+    <string name="ocr_pro_body">This PDF contains images of pages, not text. Lampo Pro can recognise the text directly on your device, without uploading anything.</string>
+    <string name="pro_discover">Discover Pro</string>
+
+    <!-- Reader -->
+    <string name="error_open_book">This book could not be opened.</string>
+    <string name="play">Play</string>
+    <string name="pause">Pause</string>
+    <string name="faster">Faster</string>
+    <string name="slower">Slower</string>
+    <string name="prev_sentence">Previous sentence</string>
+    <string name="next_sentence">Next sentence</string>
+    <string name="mode_flash">Flash</string>
+    <string name="mode_page">Page</string>
+    <string name="flash_from_here">Flash from here</string>
+    <string name="contents">Contents</string>
+    <string name="bookmarks">Bookmarks</string>
+    <string name="add_bookmark">Add bookmark</string>
+    <string name="remove_bookmark">Remove bookmark</string>
+    <string name="bookmark_added">Bookmark added</string>
+    <string name="bookmark_removed">Bookmark removed</string>
+    <string name="no_bookmarks">No bookmarks yet. Tap the ribbon while reading to save a spot.</string>
+    <string name="search_in_book">Search in the book</string>
+    <string name="results_count">%1$d results</string>
+    <string name="no_results">No results</string>
+    <string name="page_n">Page %1$s</string>
+    <string name="section_n">Section %1$d</string>
+    <string name="time_left">%1$s left in the book</string>
+    <string name="gesture_hint">Tap to pause · swipe up/down to change speed · swipe sideways to jump sentences</string>
+    <string name="free_speed_limit">The free version reads up to %1$d wpm. Pro goes up to 1200.</string>
+    <string name="finished_title">You finished it!</string>
+    <string name="finished_text">You read \"%1$s\" to the end.</string>
+    <string name="back_to_library">Back to library</string>
+    <string name="stay">Stay</string>
+    <string name="training_badge">Training → %1$d</string>
+
+    <!-- Reading settings -->
+    <string name="reading_settings">Reading settings</string>
+    <string name="text_size">Text size: %1$d</string>
+    <string name="words_per_flash">Words per flash</string>
+    <string name="theme">Theme</string>
+    <string name="theme_auto">Automatic</string>
+    <string name="theme_paper">Paper</string>
+    <string name="theme_sepia">Sepia</string>
+    <string name="theme_night">Night</string>
+    <string name="theme_abyss">Abyss</string>
+    <string name="font">Font</string>
+    <string name="font_literata">Literata</string>
+    <string name="font_hyperlegible">Hyperlegible</string>
+    <string name="font_dyslexic">OpenDyslexic</string>
+    <string name="font_grotesk">Grotesk</string>
+    <string name="font_mono">Mono</string>
+    <string name="punctuation_pause">Pause on punctuation</string>
+    <string name="punctuation_pause_desc">Lingers a little on commas, full stops and long words</string>
+    <string name="highlight_orp">Focus letter</string>
+    <string name="highlight_orp_desc">Colours and aligns the letter your eye should fix on</string>
+    <string name="ramp_up">Gentle start</string>
+    <string name="ramp_up_desc">Starts slower and reaches your speed in a few words</string>
+    <string name="training_mode">Training mode</string>
+    <string name="training_mode_desc">Raises the speed a little every minute, up to %1$d wpm</string>
+    <string name="training_target">Training target: %1$d wpm</string>
+    <string name="volume_keys">Volume keys</string>
+    <string name="volume_off">Volume</string>
+    <string name="volume_speed">Speed</string>
+    <string name="volume_navigate">Sentences</string>
+    <string name="pro_only">Pro only</string>
+
+    <!-- Progress -->
+    <string name="progress_title">Progress</string>
+    <plurals name="streak_label">
+        <item quantity="one">day in a row</item>
+        <item quantity="other">days in a row</item>
+    </plurals>
+    <plurals name="streak_days">
+        <item quantity="one">%d day</item>
+        <item quantity="other">%d days</item>
+    </plurals>
+    <string name="minutes_today">minutes today</string>
+    <string name="reading_time">Reading time</string>
+    <string name="days_7">7 days</string>
+    <string name="days_30">30 days</string>
+    <string name="words_read">words read</string>
+    <string name="hours_read">hours of reading</string>
+    <string name="avg_wpm">average wpm</string>
+    <string name="books_finished">books finished</string>
+    <string name="daily_goal">Daily goal</string>
+
+    <!-- Test -->
+    <string name="test_title">Speed &amp; comprehension test</string>
+    <string name="test_desc">Read a short text, answer three questions and discover your real reading speed.</string>
+    <string name="test_start">Take the test</string>
+    <string name="test_intro">Choose a speed and a text. When you\'re done, you\'ll answer a few questions: speed only counts if you understood.</string>
+    <string name="choose_text">Choose a text</string>
+    <string name="test_text_meta">%1$d words · %2$d questions</string>
+    <string name="question_n">Question %1$d of %2$d</string>
+    <string name="effective_speed">Your effective speed</string>
+    <string name="test_result_detail">At %1$d wpm you answered %2$d of %3$d questions correctly (%4$d%% comprehension).</string>
+    <string name="test_advice_faster">Excellent comprehension: try going faster next time.</string>
+    <string name="test_advice_good">Good balance between speed and comprehension.</string>
+    <string name="test_advice_slower">You lost some details: slow down a little and train gradually.</string>
+    <string name="adopt_speed">Use %1$d wpm for reading</string>
+    <string name="test_again">Try again</string>
+    <string name="test_history">History</string>
+    <string name="test_row">%1$d wpm · %2$d%% · %3$d effective</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Settings</string>
+    <string name="section_reading">Reading</string>
+    <string name="section_data">Your data</string>
+    <string name="section_app">App</string>
+    <string name="backup_export">Export backup</string>
+    <string name="backup_export_desc">Books, progress, bookmarks and statistics in a single file</string>
+    <string name="backup_import">Restore backup</string>
+    <string name="backup_import_desc">Bring your library back from a backup file</string>
+    <string name="backup_done">Backup saved</string>
+    <string name="restore_done">Restored %d books</string>
+    <string name="backup_failed">Operation failed</string>
+    <string name="auto_backup_note">Your library is also included in your device\'s Android backup, if enabled.</string>
+    <string name="app_language">Language</string>
+    <string name="app_language_desc">English or Italian, independently of the system</string>
+    <string name="how_it_works">How it works</string>
+    <string name="rate_app">Rate Lampo</string>
+    <string name="share_app">Recommend Lampo</string>
+    <string name="share_app_text">I\'m reading faster with Lampo, one word at a time: %1$s</string>
+    <string name="privacy_policy">Privacy policy</string>
+    <string name="licenses">Open source licences</string>
+    <string name="licenses_intro">Lampo is built with these open source components and fonts. Thanks to their authors.</string>
+    <string name="privacy_updated">Last updated: 3 December 2026</string>
+    <string name="privacy_body">Lampo is designed to work entirely on your device.\n\nWhat we collect\nNothing. Lampo has no account, no advertising, no analytics and no tracking. The developer receives no data about you, your books or how you read.\n\nYour books and files\nThe files you open, the extracted text, covers, bookmarks, progress and reading statistics are stored only in the app\'s private storage on your device. They are never uploaded anywhere. Deleting a book or uninstalling the app deletes them.\n\nWeb articles\nWhen you add a link, Lampo downloads that page directly from the website you indicated, exactly as a browser would, in order to extract its text. The website may record the request as it would for any visit.\n\nText recognition\nRecognising the text of scanned PDFs (Pro) happens on your device with Google ML Kit. Page images are not sent anywhere. As stated by Google, ML Kit may send anonymous usage and performance diagnostics to Google.\n\nPurchases\nThe Pro purchase is handled by Google Play. Lampo receives only confirmation that the purchase is valid; it never sees your payment details.\n\nBackups\nIf Android backup is enabled on your device, the library is included in your encrypted personal backup managed by Google. You can also export a backup file yourself: it stays wherever you choose to save it.\n\nChildren\nLampo is not directed at children and collects no data from anyone.\n\nChanges and contact\nAny changes to this policy will be published in the app and on the store page. For questions, write to the developer contact address shown on Lampo\'s Google Play page.</string>
+
+    <!-- Pro -->
+    <string name="pro_short">Pro</string>
+    <string name="pro_get">Get Lampo Pro</string>
+    <string name="pro_active">Lampo Pro is active</string>
+    <string name="pro_pitch_short">Unlimited books, 1200 wpm, training and more</string>
+    <string name="pro_thanks">Thank you for supporting Lampo!</string>
+    <string name="pro_title">Lampo Pro</string>
+    <string name="pro_subtitle">Read without limits. One payment, yours forever.</string>
+    <string name="pro_f_books">Unlimited library</string>
+    <string name="pro_f_speed">Speeds up to 1200 words per minute</string>
+    <string name="pro_f_chunks">2 or 3 words per flash</string>
+    <string name="pro_f_training">Training mode that raises your speed</string>
+    <string name="pro_f_ocr">Text recognition in scanned PDFs</string>
+    <string name="pro_f_themes">Sepia and Abyss themes, extra fonts</string>
+    <string name="pro_f_stats">Full statistics and test history</string>
+    <string name="pro_f_backup">Backup and restore</string>
+    <string name="pro_buy">Unlock Pro</string>
+    <string name="pro_buy_price">Unlock Pro · %1$s</string>
+    <string name="pro_once">One-time purchase. No subscription.</string>
+    <string name="pro_pending">Payment pending: Pro will activate as soon as it is confirmed.</string>
+    <string name="pro_error">The purchase did not complete. Please try again.</string>
+    <string name="pro_unavailable">Google Play is not available right now. Check your connection and that you are signed in to the Play Store.</string>
+    <string name="pro_restore">Restore purchase</string>
+    <string name="pro_start_reading">Start reading</string>
+
+    <!-- Onboarding -->
+    <string name="onb1_title">One word at a time</string>
+    <string name="onb1_body">Lampo flashes words in the same spot, so your eyes stop jumping across the line. You read faster, and stay focused.</string>
+    <string name="onb1_demo">Your eyes stay still while the words come to you.</string>
+    <string name="onb2_title">Follow the red letter</string>
+    <string name="onb2_body">Every word is aligned on its focus letter. Keep your gaze there: the rest happens on its own.</string>
+    <string name="onb2_demo">Reading becomes quick and surprisingly relaxing.</string>
+    <string name="onb3_title">Any book, any article</string>
+    <string name="onb3_body">Open EPUB, PDF, MOBI, Word files and more, or share a link from your browser. Everything stays on your device.</string>
+    <string name="onb_start">Start reading</string>
 </resources>

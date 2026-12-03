@@ -46,6 +46,50 @@ class BookText(
         return if (index - start < 2 && start > 0) sentenceStart(start - 1) else start
     }
 
+    /** Fine (esclusa) del gruppo di [size] parole che inizia da [start]; non scavalca la fine frase. */
+    fun chunkEnd(start: Int, size: Int): Int {
+        var end = start + 1
+        while (end < this.size && end - start < size && !isSentenceBoundary(end - 1)) end++
+        return end
+    }
+
+    /** Indici di inizio di ogni paragrafo (per la lettura normale). */
+    val paragraphStarts: IntArray by lazy {
+        val starts = ArrayList<Int>()
+        if (size > 0) starts += 0
+        var i = paragraphEnds.nextSetBit(0)
+        while (i >= 0 && i < size - 1) {
+            starts += i + 1
+            i = paragraphEnds.nextSetBit(i + 1)
+        }
+        starts.toIntArray()
+    }
+
+    fun paragraphAt(index: Int): Int {
+        val starts = paragraphStarts
+        var lo = 0
+        var hi = starts.size - 1
+        var result = 0
+        while (lo <= hi) {
+            val mid = (lo + hi) ushr 1
+            if (starts[mid] <= index) {
+                result = mid
+                lo = mid + 1
+            } else hi = mid - 1
+        }
+        return result
+    }
+
+    fun paragraphEnd(paragraph: Int): Int =
+        if (paragraph + 1 < paragraphStarts.size) paragraphStarts[paragraph + 1] else size
+
+    /** Breve estratto di testo a partire da [index]. */
+    fun snippet(index: Int, words: Int = 12): String {
+        val start = index.coerceIn(0, (size - 1).coerceAtLeast(0))
+        val end = minOf(size, start + words)
+        return (start until end).joinToString(" ") { this.words[it] } + if (end < size) "…" else ""
+    }
+
     fun nextSentence(index: Int): Int {
         var i = index.coerceIn(0, size - 1)
         while (i < size - 1 && !isSentenceBoundary(i)) i++

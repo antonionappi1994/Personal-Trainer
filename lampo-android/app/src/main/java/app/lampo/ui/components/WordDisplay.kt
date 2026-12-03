@@ -1,0 +1,122 @@
+package app.lampo.ui.components
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.lampo.reader.Rsvp
+import app.lampo.ui.theme.LampoTheme
+import kotlin.math.max
+import kotlin.math.roundToInt
+
+/** Posizione orizzontale (frazione della larghezza) della lettera di fissazione. */
+const val PIVOT_ANCHOR = 0.4f
+
+/**
+ * La parola (o il gruppo di parole) in lettura. Per una sola parola la lettera di
+ * fissazione resta sempre nello stesso punto; i gruppi sono centrati.
+ */
+@Composable
+fun WordDisplay(
+    text: String,
+    fontSizeSp: Int,
+    fontFamily: FontFamily,
+    highlight: Boolean,
+    modifier: Modifier = Modifier,
+    playing: Boolean = false,
+) {
+    val colors = LampoTheme.colors
+    val single = !text.contains(' ')
+    val anchor = if (single) PIVOT_ANCHOR else 0.5f
+    val pivot = if (single && text.isNotEmpty()) Rsvp.orpIndex(text).coerceIn(0, text.length - 1) else -1
+    val before = if (pivot >= 0) text.substring(0, pivot) else text
+    val center = if (pivot >= 0) text.substring(pivot, pivot + 1) else ""
+    val after = if (pivot >= 0) text.substring(pivot + 1) else ""
+    // Rimpicciolisce i testi lunghi per farli stare nello schermo.
+    val limit = if (single) 11 else 18
+    val scale = if (text.length > limit) limit.toFloat() / text.length else 1f
+    val style = TextStyle(fontFamily = fontFamily, fontSize = (fontSizeSp * scale).sp)
+    val textColor = MaterialTheme.colorScheme.onBackground
+    val pivotColor = if (highlight) colors.pivot else textColor
+    val glowAlpha by animateFloatAsState(if (playing) 1f else 0.45f, tween(400), label = "glow")
+
+    Column(
+        modifier
+            .fillMaxWidth()
+            .semantics { contentDescription = text }
+            .drawBehind {
+                if (colors.glow.alpha > 0f) {
+                    drawCircle(
+                        Brush.radialGradient(
+                            listOf(colors.glow.copy(alpha = colors.glow.alpha * glowAlpha), Color.Transparent),
+                            center = Offset(size.width * anchor, size.height / 2),
+                            radius = size.height * 1.6f,
+                        ),
+                        radius = size.height * 1.6f,
+                        center = Offset(size.width * anchor, size.height / 2),
+                    )
+                }
+            },
+    ) {
+        Guide(colors.guide, if (highlight) colors.pivot else colors.guide, anchor, top = true)
+        Layout(
+            content = {
+                Text(before, style = style, color = textColor, maxLines = 1, softWrap = false)
+                Text(center, style = style, color = pivotColor, maxLines = 1, softWrap = false)
+                Text(after, style = style, color = textColor, maxLines = 1, softWrap = false)
+            },
+            modifier = Modifier.fillMaxWidth().clipToBounds().padding(vertical = 10.dp),
+        ) { measurables, constraints ->
+            val placeables = measurables.map { it.measure(Constraints()) }
+            val width = constraints.maxWidth
+            val height = max(placeables.maxOf { it.height }, 1)
+            val anchorX = (width * anchor).roundToInt()
+            val startX = if (pivot >= 0) anchorX - placeables[1].width / 2 - placeables[0].width else anchorX - placeables[0].width / 2
+            layout(width, height) {
+                placeables[0].place(startX, 0)
+                placeables[1].place(startX + placeables[0].width, 0)
+                placeables[2].place(startX + placeables[0].width + placeables[1].width, 0)
+            }
+        }
+        Guide(colors.guide, if (highlight) colors.pivot else colors.guide, anchor, top = false)
+    }
+}
+
+@Composable
+private fun Guide(lineColor: Color, tickColor: Color, anchor: Float, top: Boolean) {
+    Canvas(Modifier.fillMaxWidth().height(18.dp)) {
+        val y = if (top) 2.dp.toPx() else size.height - 2.dp.toPx()
+        val x = size.width * anchor
+        // Linea che sfuma verso i bordi.
+        drawLine(
+            Brush.horizontalGradient(
+                0f to Color.Transparent, 0.12f to lineColor, 0.88f to lineColor, 1f to Color.Transparent,
+            ),
+            Offset(0f, y), Offset(size.width, y), 1.5.dp.toPx(),
+        )
+        val tickEnd = if (top) size.height else 0f
+        drawLine(tickColor, Offset(x, y), Offset(x, tickEnd), 3.dp.toPx(), cap = StrokeCap.Round)
+    }
+}

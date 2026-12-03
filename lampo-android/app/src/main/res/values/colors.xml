@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="launcher_background">#FF15161C</color>
+    <color name="lampo_ink">#FF12131B</color>
+    <color name="lampo_voltage">#FFFFD23F</color>
+    <color name="lampo_paper">#FFF5EFE3</color>
 </resources>

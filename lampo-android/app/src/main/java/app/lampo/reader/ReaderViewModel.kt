@@ -6,137 +6,202 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import app.lampo.LampoApplication
 import app.lampo.data.BookFormat
+import app.lampo.data.Bookmark
 import app.lampo.data.ReaderSettings
+import app.lampo.data.VolumeKeyAction
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.isActive
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 data class ReaderState(
     val loading: Boolean = true,
-    val error: String? = null,
+    val error: Boolean = false,
     val title: String = "",
     val format: BookFormat? = null,
     val text: BookText? = null,
 )
 
+enum class ReadingMode { FLASH, PAGE }
+
+sealed interface ReaderEvent {
+    /** La funzione richiesta è disponibile solo in Lampo Pro. */
+    data object ProRequired : ReaderEvent
+    data class BookmarkAdded(val added: Boolean) : ReaderEvent
+    data object Finished : ReaderEvent
+}
+
 class ReaderViewModel(app: Application, savedState: SavedStateHandle) : AndroidViewModel(app) {
-    private val repository = (app as LampoApplication).repository
+    private val lampo = app as LampoApplication
+    private val repository = lampo.books
     private val bookId: String = checkNotNull(savedState["bookId"])
 
-    val settings: StateFlow<ReaderSettings> = repository.settings
+    val settings: StateFlow<ReaderSettings> = lampo.settings.settings
+    val isPro: StateFlow<Boolean> = lampo.pro.isPro
+
+    private val engine = RsvpEngine(viewModelScope, settings, maxWpm = { lampo.maxWpm() })
+    val index: StateFlow<Int> = engine.index
+    val frameEnd: StateFlow<Int> = engine.frameEnd
+    val playing: StateFlow<Boolean> = engine.playing
+    val effectiveWpm: StateFlow<Int> = engine.effectiveWpm
 
     private val _state = MutableStateFlow(ReaderState())
     val state: StateFlow<ReaderState> = _state.asStateFlow()
 
-    private val _index = MutableStateFlow(0)
-    val index: StateFlow<Int> = _index.asStateFlow()
+    private val _mode = MutableStateFlow(ReadingMode.FLASH)
+    val mode: StateFlow<ReadingMode> = _mode.asStateFlow()
 
-    private val _playing = MutableStateFlow(false)
-    val playing: StateFlow<Boolean> = _playing.asStateFlow()
+    val bookmarks: StateFlow<List<Bookmark>> = repository.bookmarks
+        .map { list -> list.filter { it.bookId == bookId }.sortedBy { it.index } }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
-    private var playJob: Job? = null
+    private val _searchResults = MutableStateFlow<List<Int>?>(null)
+    val searchResults: StateFlow<List<Int>?> = _searchResults.asStateFlow()
+    private var searchJob: Job? = null
+
+    private val _events = Channel<ReaderEvent>(Channel.BUFFERED)
+    val events = _events.receiveAsFlow()
+
+    private var sinceSave = 0
 
     init {
+        engine.onAdvance = { i ->
+            if (++sinceSave >= 50) {
+                sinceSave = 0
+                savePosition()
+                flushStats()
+            }
+        }
+        engine.onPaused = {
+            savePosition()
+            flushStats()
+        }
+        engine.onFinished = {
+            if (repository.markFinished(bookId)) lampo.stats.recordBookFinished()
+            _events.trySend(ReaderEvent.Finished)
+        }
         viewModelScope.launch {
             val book = repository.get(bookId)
             if (book == null) {
-                _state.value = ReaderState(loading = false, error = "Libro non trovato.")
+                _state.value = ReaderState(loading = false, error = true)
                 return@launch
             }
             try {
                 val text = repository.loadText(bookId)
                 if (text.size == 0) {
-                    _state.value = ReaderState(loading = false, error = "Il libro non contiene testo.")
+                    _state.value = ReaderState(loading = false, error = true)
                     return@launch
                 }
-                _index.value = book.position.coerceIn(0, text.size - 1)
+                engine.load(text, book.position)
                 _state.value = ReaderState(loading = false, title = book.title, format = book.format, text = text)
                 repository.markOpened(bookId)
             } catch (e: Exception) {
-                _state.value = ReaderState(loading = false, error = "Impossibile aprire il libro: ${e.message}")
+                _state.value = ReaderState(loading = false, error = true)
             }
         }
     }
 
-    fun togglePlay() = if (_playing.value) pause() else play()
+    fun togglePlay() = engine.toggle()
+    fun play() = engine.play()
+    fun pause() = engine.pause()
 
-    fun play() {
-        val text = _state.value.text ?: return
-        if (_playing.value) return
-        if (_index.value >= text.size - 1) _index.value = 0
-        _playing.value = true
-        playJob = viewModelScope.launch {
-            var step = 0
-            var sinceSave = 0
-            while (isActive) {
-                val i = _index.value
-                val s = settings.value
-                delay(
-                    Rsvp.durationMs(
-                        word = text.words[i],
-                        paragraphEnd = text.isParagraphEnd(i),
-                        wpm = s.wpm,
-                        punctuationPause = s.punctuationPause,
-                        rampStep = if (s.rampUp) step else null,
-                    )
-                )
-                if (i >= text.size - 1) break
-                _index.value = i + 1
-                step++
-                if (++sinceSave >= 100) {
-                    sinceSave = 0
-                    savePosition()
-                }
-            }
-            _playing.value = false
-            savePosition()
-        }
-    }
-
-    fun pause() {
-        if (!_playing.value) return
-        playJob?.cancel()
-        playJob = null
-        _playing.value = false
+    fun seekTo(i: Int) {
+        engine.seekTo(i)
         savePosition()
-    }
-
-    fun seekTo(index: Int) {
-        val text = _state.value.text ?: return
-        val wasPlaying = _playing.value
-        if (wasPlaying) pause()
-        _index.value = index.coerceIn(0, text.size - 1)
-        savePosition()
-        if (wasPlaying) play()
     }
 
     fun previousSentence() {
         val text = _state.value.text ?: return
-        seekTo(text.previousSentence(_index.value))
+        seekTo(text.previousSentence(index.value))
     }
 
     fun nextSentence() {
         val text = _state.value.text ?: return
-        seekTo(text.nextSentence(_index.value))
+        seekTo(text.nextSentence(index.value))
     }
 
     fun changeWpm(delta: Int) = setWpm(settings.value.wpm + delta)
 
-    fun setWpm(wpm: Int) = repository.updateSettings {
-        it.copy(wpm = wpm.coerceIn(ReaderSettings.MIN_WPM, ReaderSettings.MAX_WPM))
+    fun setWpm(wpm: Int) {
+        val max = lampo.maxWpm()
+        if (wpm > max && !isPro.value) _events.trySend(ReaderEvent.ProRequired)
+        lampo.settings.update { it.copy(wpm = wpm.coerceIn(ReaderSettings.MIN_WPM, max)) }
     }
 
-    fun updateSettings(transform: (ReaderSettings) -> ReaderSettings) = repository.updateSettings(transform)
+    fun updateSettings(transform: (ReaderSettings) -> ReaderSettings) {
+        lampo.settings.update(transform)
+        engine.refreshFrame()
+    }
+
+    fun requirePro() {
+        _events.trySend(ReaderEvent.ProRequired)
+    }
+
+    fun setMode(mode: ReadingMode) {
+        pause()
+        _mode.value = mode
+    }
+
+    fun toggleBookmark() {
+        val text = _state.value.text ?: return
+        val i = index.value
+        val existing = bookmarks.value.firstOrNull { it.index == i }
+        if (existing != null) {
+            repository.removeBookmark(bookId, i)
+            _events.trySend(ReaderEvent.BookmarkAdded(false))
+        } else {
+            repository.addBookmark(Bookmark(bookId, i, System.currentTimeMillis(), text.snippet(i)))
+            _events.trySend(ReaderEvent.BookmarkAdded(true))
+        }
+    }
+
+    fun removeBookmark(index: Int) = repository.removeBookmark(bookId, index)
+
+    fun search(query: String) {
+        val text = _state.value.text ?: return
+        searchJob?.cancel()
+        if (query.isBlank()) {
+            _searchResults.value = null
+            return
+        }
+        searchJob = viewModelScope.launch {
+            _searchResults.value = withContext(Dispatchers.Default) { TextSearch.find(text, query) }
+        }
+    }
+
+    /** Tasti del volume: true se l'evento è stato gestito. */
+    fun onVolumeKey(up: Boolean): Boolean = when (settings.value.volumeKeys) {
+        VolumeKeyAction.OFF -> false
+        VolumeKeyAction.SPEED -> {
+            changeWpm(if (up) ReaderSettings.WPM_STEP else -ReaderSettings.WPM_STEP)
+            true
+        }
+        VolumeKeyAction.NAVIGATE -> {
+            if (up) previousSentence() else nextSentence()
+            true
+        }
+    }
 
     private fun savePosition() {
-        if (_state.value.text != null) repository.updatePosition(bookId, _index.value)
+        if (_state.value.text != null) repository.updatePosition(bookId, index.value)
+    }
+
+    private fun flushStats() {
+        val (words, millis) = engine.drainReading()
+        lampo.stats.recordReading(words, millis)
     }
 
     override fun onCleared() {
+        engine.pause()
         savePosition()
+        flushStats()
     }
 }

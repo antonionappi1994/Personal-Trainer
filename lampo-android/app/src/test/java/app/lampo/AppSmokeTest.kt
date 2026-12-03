@@ -13,6 +13,10 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import app.lampo.data.BookImporter
+import app.lampo.data.ImportSource
+import app.lampo.data.LibraryFullException
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import app.lampo.reader.Tokenizer
 import app.lampo.data.BookFormat
 import com.tom_roush.pdfbox.pdmodel.PDDocument
@@ -33,8 +37,18 @@ import java.io.File
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w400dp-h860dp-xhdpi")
 class AppSmokeTest {
-    @get:Rule
+    /** Salta l'introduzione: scrive la preferenza prima che l'activity parta. */
+    private val skipOnboarding = object : org.junit.rules.ExternalResource() {
+        override fun before() {
+            ApplicationProvider.getApplicationContext<android.content.Context>()
+                .getSharedPreferences("settings", android.content.Context.MODE_PRIVATE)
+                .edit().putBoolean("onboardingDone", true).commit()
+        }
+    }
     val compose = createAndroidComposeRule<MainActivity>()
+
+    @get:Rule
+    val rules: org.junit.rules.RuleChain = org.junit.rules.RuleChain.outerRule(skipOnboarding).around(compose)
 
     private val outDir = File("build/screenshots").apply { mkdirs() }
 
@@ -90,57 +104,52 @@ class AppSmokeTest {
         return file
     }
 
+    private fun import(app: LampoApplication, file: File) =
+        BookImporter.import(app, ImportSource.File(Uri.fromFile(file)), isPro = false, onProgress = {}, checkCancelled = {})
+
     @Test
     fun importPdfAndRead() {
         val app = ApplicationProvider.getApplicationContext<LampoApplication>()
         val pdf = makePdf()
-        val id = BookImporter.import(app, app.repository, Uri.fromFile(pdf)) {}
-        val book = app.repository.get(id)!!
+        val id = import(app, pdf)
+        val book = app.books.get(id)!!
         assertEquals("Il sentiero dei nidi", book.title)
         assertEquals(BookFormat.PDF, book.format)
-        val text = app.repository.textFile(id).readText()
+        val text = app.books.textFile(id).readText()
         assertTrue(text, text.contains("straordinariamente"))
-        assertTrue(Tokenizer.readCache(app.repository.textFile(id)).words.contains("straordinariamente"))
-        assertTrue(text, text.contains("\u0001\u00022"))
+        assertTrue(Tokenizer.readCache(app.books.textFile(id)).words.contains("straordinariamente"))
 
         // Reimportare lo stesso file non crea un duplicato.
-        assertEquals(id, BookImporter.import(app, app.repository, Uri.fromFile(pdf)) {})
-        assertEquals(1, app.repository.books.value.size)
-        app.repository.updatePosition(id, 25)
+        assertEquals(id, import(app, pdf))
+        assertEquals(1, app.books.books.value.size)
+        app.books.updatePosition(id, 25)
 
         compose.waitForIdle()
-        compose.onNodeWithText("Il sentiero dei nidi").assertExists()
-        saveScreen("1-libreria")
+        compose.onAllNodesWithText("Il sentiero dei nidi").onFirst().assertExists()
+        saveScreen("1-library")
 
-        compose.onNodeWithText("Il sentiero dei nidi").performClick()
-        compose.waitUntil(5_000) { compose.onAllNodes(androidx.compose.ui.test.hasText("parole al minuto", substring = true)).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("300 parole al minuto").assertExists()
-        saveScreen("2-lettore-pausa")
+        compose.onAllNodesWithText("Il sentiero dei nidi").onFirst().performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("300 wpm").fetchSemanticsNodes().isNotEmpty() }
+        saveScreen("2-reader-paused")
 
-        compose.onNodeWithContentDescription("Più veloce").performClick()
-        compose.onNodeWithText("325 parole al minuto").assertExists()
-        assertEquals(325, app.repository.settings.value.wpm)
+        compose.onNodeWithContentDescription("Faster").performClick()
+        compose.onNodeWithText("325 wpm").assertExists()
+        assertEquals(325, app.settings.settings.value.wpm)
 
-        compose.onNodeWithContentDescription("Indice").performClick()
-        compose.onNodeWithText("Pagina 2").assertExists()
-        saveDialog("3-indice")
-        compose.onNodeWithText("Pagina 2").performClick()
+        compose.onNodeWithContentDescription("Contents").performClick()
+        compose.waitForIdle()
+        saveDialog("3-contents")
+        compose.onAllNodesWithText("Page 2").onFirst().performClick()
         compose.waitForIdle()
 
-        compose.onNodeWithContentDescription("Impostazioni").performClick()
-        saveDialog("4-impostazioni")
-        compose.onNodeWithText("Scuro").performClick()
-        compose.onNodeWithText("Fatto").performClick()
-        compose.waitForIdle()
-
-        val start = app.repository.get(id)!!.position
-        compose.onNodeWithContentDescription("Leggi").performClick()
-        // 3 secondi a 325 parole/min: almeno qualche parola deve scorrere.
+        val start = app.books.get(id)!!.position
+        compose.onNodeWithContentDescription("Play").performClick()
+        // 3 secondi a 325 parole/min: qualche parola deve scorrere (partenza dolce inclusa).
         org.robolectric.shadows.ShadowLooper.idleMainLooper(3, java.util.concurrent.TimeUnit.SECONDS)
-        saveScreen("5-lettore-scuro-in-lettura")
-        compose.onNodeWithContentDescription("Pausa").performClick()
+        saveScreen("4-reader-playing")
+        compose.onNodeWithContentDescription("Pause").performClick()
         compose.waitForIdle()
-        val end = app.repository.get(id)!!.position
-        assertTrue("start=$start end=$end", end - start in 5..17)
+        val end = app.books.get(id)!!.position
+        assertTrue("start=$start end=$end", end - start in 4..17)
     }
 }

@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -33,7 +35,28 @@ android {
         minSdk = 26
         targetSdk = 36
         versionCode = 1
-        versionName = "1.0"
+        versionName = "1.0.0"
+    }
+
+    // Lingue dell'interfaccia (inglese predefinito + italiano).
+    androidResources {
+        localeFilters += listOf("en", "it")
+        generateLocaleConfig = true
+    }
+
+    signingConfigs {
+        // La chiave di caricamento per Google Play è letta da keystore.properties
+        // (non versionato). Senza quel file la release usa la chiave di debug.
+        val props = rootProject.file("keystore.properties")
+        if (props.exists()) {
+            val p = Properties().apply { props.inputStream().use { load(it) } }
+            create("upload") {
+                storeFile = rootProject.file(p.getProperty("storeFile"))
+                storePassword = p.getProperty("storePassword")
+                keyAlias = p.getProperty("keyAlias")
+                keyPassword = p.getProperty("keyPassword")
+            }
+        }
     }
 
     buildTypes {
@@ -44,8 +67,7 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            // Firma con la chiave di debug per poter installare l'APK direttamente.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("upload") ?: signingConfigs.getByName("debug")
         }
     }
 
@@ -55,12 +77,15 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
     testOptions {
         unitTests.isIncludeAndroidResources = true
         unitTests.all { test ->
             // Robolectric usa il jar di Android scaricato da Gradle (funziona anche dietro proxy).
             test.dependsOn(robolectricJars)
+            // Ogni classe in una JVM nuova: le finestre Compose di Robolectric non trapelano tra i test.
+            test.forkEvery = 1
             test.systemProperty("robolectric.offline", "true")
             test.systemProperty("robolectric.dependency.dir", robolectricDir.get().asFile.absolutePath)
         }
@@ -75,7 +100,7 @@ dependencies {
     implementation(composeBom)
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.material3:material3")
-    implementation("androidx.compose.material:material-icons-core")
+    implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.compose.ui:ui-tooling-preview")
     debugImplementation("androidx.compose.ui:ui-tooling")
 
@@ -84,6 +109,12 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.9.4")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.4")
     implementation("androidx.navigation:navigation-compose:2.9.5")
+    implementation("androidx.core:core-splashscreen:1.0.1")
+
+    // Acquisto "Lampo Pro" (Google Play Billing)
+    implementation("com.android.billingclient:billing-ktx:8.3.0")
+    // Riconoscimento del testo nei PDF scansionati, sul dispositivo
+    implementation("com.google.mlkit:text-recognition:16.0.1")
 
     // Estrazione testo da PDF ed EPUB
     implementation("com.tom-roush:pdfbox-android:2.0.27.0")
