@@ -64,4 +64,28 @@ class TokenizerTest {
         val text = Tokenizer.tokenize(sequenceOf("prima riga", "${Tokenizer.CHAPTER_MARK}Capitolo", "seconda"))
         assertEquals(listOf("" to 0, "Capitolo" to 2), text.chapters.map { it.title to it.startIndex })
     }
+
+    @Test
+    fun imagesAndChapterRanges() {
+        val book = ParsedBook(
+            null, null,
+            listOf(
+                ParsedChapter("Uno", listOf("Prima parte.", app.lampo.parser.imageMarker(0), "Dopo l'immagine.")),
+                ParsedChapter("Due", listOf("Seconda parte del libro.")),
+            ),
+        )
+        val file = File.createTempFile("cache", ".txt")
+        try {
+            Tokenizer.writeCache(book, file)
+            val text = Tokenizer.readCache(file)
+            assertEquals(0, text.imageAt(2))
+            assertEquals(null, text.imageAt(1))
+            assertTrue(text.isParagraphEnd(2))
+            assertEquals(0..4, text.chapterRange(0))
+            assertEquals(5..8, text.chapterRange(1))
+            assertFalse(text.chaptersArePages)
+        } finally {
+            file.delete()
+        }
+    }
 }

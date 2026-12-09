@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -21,6 +22,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.KeyboardDoubleArrowLeft
+import androidx.compose.material.icons.rounded.KeyboardDoubleArrowRight
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Add
@@ -46,6 +50,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -93,6 +99,7 @@ fun FlashArea(
     onNextSentence: () -> Unit,
     onWpmDelta: (Int) -> Unit,
     onJump: (Int) -> Unit,
+    loadImage: suspend (n: Int, maxSide: Int) -> android.graphics.Bitmap?,
     modifier: Modifier = Modifier,
 ) {
     val haptic = LocalHapticFeedback.current
@@ -159,7 +166,16 @@ fun FlashArea(
                 }
             },
     ) {
-        Column(Modifier.fillMaxSize()) {
+        val image = text.imageAt(index)
+        if (image != null) Column(Modifier.fillMaxSize()) {
+            // Immagine del libro: resta 3 secondi; un tocco la tiene sullo schermo (pausa).
+            BookImage(image, playing, loadImage, Modifier.weight(if (playing) 1f else 1.4f).fillMaxWidth().padding(top = 8.dp))
+            if (!playing) {
+                Box(Modifier.weight(0.6f).fillMaxWidth().padding(top = 12.dp, start = 4.dp, end = 4.dp)) {
+                    ContextText(text, index, onJump)
+                }
+            }
+        } else Column(Modifier.fillMaxSize()) {
             Spacer(Modifier.weight(1f))
             val shown = (index until min(frameEnd, text.size)).joinToString(" ") { text.words[it] }
             WordDisplay(
@@ -212,13 +228,15 @@ private fun ContextText(text: BookText, index: Int, onJump: (Int) -> Unit) {
         fontWeight = FontWeight.Bold,
     )
     val jump by rememberUpdatedState(onJump)
-    val annotated = remember(text, index, highlight) {
+    val imageLabel = stringResource(R.string.image_token)
+    val annotated = remember(text, index, highlight, imageLabel) {
         buildAnnotatedString {
             if (start > 0) append("… ")
             for (i in start until end) {
                 if (i > start) append(if (text.isParagraphEnd(i - 1)) "\n" else " ")
                 withLink(LinkAnnotation.Clickable("w$i") { jump(i) }) {
-                    if (i == index) withStyle(highlight) { append(text.words[i]) } else append(text.words[i])
+                    val w = if (text.imageAt(i) != null) imageLabel else text.words[i]
+                    if (i == index) withStyle(highlight) { append(w) } else append(w)
                 }
             }
             if (end < text.size) append(" …")
@@ -231,6 +249,64 @@ private fun ContextText(text: BookText, index: Int, onJump: (Int) -> Unit) {
         maxLines = 7,
         overflow = TextOverflow.Ellipsis,
     )
+}
+
+/** Un'immagine del libro, con il conto alla rovescia dei 3 secondi durante la lettura. */
+@Composable
+private fun BookImage(
+    n: Int,
+    playing: Boolean,
+    load: suspend (Int, Int) -> android.graphics.Bitmap?,
+    modifier: Modifier = Modifier,
+) {
+    val maxSide = with(LocalDensity.current) { androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp.roundToPx() }
+    val bitmap by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, n) {
+        value = load(n, maxSide)?.asImageBitmap()
+    }
+    val progress = remember(n) { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(n, playing) {
+        if (playing) {
+            progress.snapTo(0f)
+            progress.animateTo(1f, androidx.compose.animation.core.tween(app.lampo.reader.Rsvp.IMAGE_MS.toInt(), easing = androidx.compose.animation.core.LinearEasing))
+        }
+    }
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            Modifier.weight(1f).fillMaxWidth(),
+            contentAlignment = Alignment.Center,
+        ) {
+            val b = bitmap
+            if (b != null) {
+                androidx.compose.foundation.Image(
+                    b,
+                    contentDescription = stringResource(R.string.image_desc),
+                    contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(RoundedCornerShape(12.dp)),
+                )
+            } else {
+                Icon(Icons.Rounded.Image, null, Modifier.size(64.dp), tint = MaterialTheme.colorScheme.outline)
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        if (playing) {
+            androidx.compose.material3.LinearProgressIndicator(
+                progress = { progress.value },
+                modifier = Modifier.width(120.dp).height(4.dp),
+                color = LampoTheme.colors.pivot,
+                trackColor = MaterialTheme.colorScheme.outlineVariant,
+                drawStopIndicator = {},
+            )
+            Spacer(Modifier.height(8.dp))
+        }
+        Text(
+            stringResource(if (playing) R.string.image_hold_hint else R.string.image_paused_hint),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+    }
 }
 
 /** Barra di avanzamento, comandi e velocità. */
@@ -249,33 +325,53 @@ fun FlashControls(
     onNext: () -> Unit,
     onWpm: (Int) -> Unit,
     onWpmDelta: (Int) -> Unit,
+    onPrevChapter: () -> Unit = {},
+    onNextChapter: () -> Unit = {},
+    onChapters: () -> Unit = {},
+    onChapterScope: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var dragging by remember { mutableStateOf<Float?>(null) }
-    val last = max(1, text.size - 1)
-    val shown = dragging?.roundToInt() ?: index
     val pivot = LampoTheme.colors.pivot
+    val hasChapters = text.chapters.size > 1
+    val chapter = text.chapterAt(index)
+    // La barra scorre nel capitolo corrente oppure in tutto il libro.
+    val chapterScope = hasChapters && settings.chapterScope
+    val range = if (chapterScope) text.chapterRange(chapter) else 0 until text.size
+    val first = range.first
+    val last = max(first + 1, range.last)
+    val shown = dragging?.roundToInt() ?: index
     Column(modifier) {
+        if (hasChapters) {
+            ChapterBar(text, chapter, chapterScope, onPrevChapter, onNextChapter, onChapters, onChapterScope)
+        }
         Slider(
-            value = (dragging ?: index.toFloat()).coerceIn(0f, last.toFloat()),
+            value = (dragging ?: index.toFloat()).coerceIn(first.toFloat(), last.toFloat()),
             onValueChange = { onScrubStart(); dragging = it },
             onValueChangeFinished = {
                 dragging?.let { onSeek(it.roundToInt()) }
                 dragging = null
             },
-            valueRange = 0f..last.toFloat(),
+            valueRange = first.toFloat()..last.toFloat(),
             colors = SliderDefaults.colors(thumbColor = pivot, activeTrackColor = pivot),
         )
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
             Text(
-                "${(shown * 100f / last).roundToInt()}%",
+                "${((shown - first) * 100f / (last - first)).roundToInt().coerceIn(0, 100)}%",
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.weight(1f),
             )
-            val remaining = ((text.size - 1 - shown).coerceAtLeast(0) / effectiveWpm.coerceAtLeast(1).toDouble()).roundToInt()
+            val remaining = ((last - shown).coerceAtLeast(0) / effectiveWpm.coerceAtLeast(1).toDouble()).roundToInt()
             Text(
-                stringResource(R.string.time_left, formatDuration(remaining)),
+                stringResource(
+                    when {
+                        !chapterScope -> R.string.time_left
+                        text.chaptersArePages -> R.string.time_left_page
+                        else -> R.string.time_left_chapter
+                    },
+                    formatDuration(remaining),
+                ),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -307,6 +403,72 @@ fun FlashControls(
             }
         }
         SpeedRow(settings, effectiveWpm, playing, maxWpm, onWpm, onWpmDelta)
+    }
+}
+
+/** Capitolo corrente con i salti al precedente/successivo, l'indice e la scelta di cosa scorrere. */
+@Composable
+private fun ChapterBar(
+    text: BookText,
+    chapter: Int,
+    chapterScope: Boolean,
+    onPrev: () -> Unit,
+    onNext: () -> Unit,
+    onChapters: () -> Unit,
+    onScope: (Boolean) -> Unit,
+) {
+    val pages = text.chaptersArePages
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = onPrev) {
+            Icon(Icons.Rounded.KeyboardDoubleArrowLeft, contentDescription = stringResource(if (pages) R.string.prev_page else R.string.prev_chapter))
+        }
+        Column(
+            Modifier
+                .weight(1f)
+                .clip(RoundedCornerShape(12.dp))
+                .clickable(onClickLabel = stringResource(R.string.contents), onClick = onChapters)
+                .padding(vertical = 4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(
+                stringResource(if (pages) R.string.page_x_of_y else R.string.chapter_x_of_y, chapter + 1, text.chapters.size),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                app.lampo.ui.components.chapterLabel(text.chapters[chapter].title, chapter),
+                style = MaterialTheme.typography.titleSmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+            )
+        }
+        IconButton(onClick = onNext, enabled = chapter < text.chapters.size - 1) {
+            Icon(Icons.Rounded.KeyboardDoubleArrowRight, contentDescription = stringResource(if (pages) R.string.next_page else R.string.next_chapter))
+        }
+    }
+    Row(
+        Modifier.fillMaxWidth().padding(top = 2.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            stringResource(R.string.scrub_in),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.width(8.dp))
+        androidx.compose.material3.FilterChip(
+            selected = chapterScope,
+            onClick = { onScope(true) },
+            label = { Text(stringResource(if (pages) R.string.scrub_page else R.string.scrub_chapter)) },
+        )
+        Spacer(Modifier.width(6.dp))
+        androidx.compose.material3.FilterChip(
+            selected = !chapterScope,
+            onClick = { onScope(false) },
+            label = { Text(stringResource(R.string.scrub_book)) },
+        )
     }
 }
 

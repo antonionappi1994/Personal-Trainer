@@ -245,4 +245,22 @@
     <string name="onb3_title">Any book, any article</string>
     <string name="onb3_body">Open EPUB, PDF, MOBI, Word files and more, or share a link from your browser. Everything stays on your device.</string>
     <string name="onb_start">Start reading</string>
+    <string name="image_token">[image]</string>
+    <string name="image_desc">Image from the book</string>
+    <string name="image_hold_hint">Tap to keep it on screen</string>
+    <string name="image_paused_hint">Paused · tap to continue reading</string>
+    <string name="length_weighting">Weight by word length</string>
+    <string name="length_weighting_desc">Long words stay a little longer, short ones go by faster</string>
+    <string name="prev_chapter">Previous chapter</string>
+    <string name="next_chapter">Next chapter</string>
+    <string name="prev_page">Previous page</string>
+    <string name="next_page">Next page</string>
+    <string name="chapter_x_of_y">Chapter %1$d of %2$d</string>
+    <string name="page_x_of_y">Page %1$d of %2$d</string>
+    <string name="scrub_in">Scroll through</string>
+    <string name="scrub_chapter">Chapter</string>
+    <string name="scrub_page">Page</string>
+    <string name="scrub_book">Whole book</string>
+    <string name="time_left_chapter">%1$s left in the chapter</string>
+    <string name="time_left_page">%1$s left on the page</string>
 </resources>

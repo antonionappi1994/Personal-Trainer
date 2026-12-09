@@ -269,6 +269,9 @@ fun QuickSettingsSheet(
             ToggleRow(stringResource(R.string.punctuation_pause), stringResource(R.string.punctuation_pause_desc), settings.punctuationPause) { v ->
                 onChange { it.copy(punctuationPause = v) }
             }
+            ToggleRow(stringResource(R.string.length_weighting), stringResource(R.string.length_weighting_desc), settings.lengthWeighting) { v ->
+                onChange { it.copy(lengthWeighting = v) }
+            }
             ToggleRow(stringResource(R.string.highlight_orp), stringResource(R.string.highlight_orp_desc), settings.highlightOrp) { v ->
                 onChange { it.copy(highlightOrp = v) }
             }

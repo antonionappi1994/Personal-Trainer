@@ -14,7 +14,7 @@ object TextSearch {
     fun find(text: BookText, query: String, limit: Int = 200): List<Int> {
         val terms = query.split(Regex("\\s+")).map(::normalize).filter { it.isNotEmpty() }
         if (terms.isEmpty()) return emptyList()
-        val normalized = Array(text.size) { normalize(text.words[it]) }
+        val normalized = Array(text.size) { if (text.imageAt(it) != null) "" else normalize(text.words[it]) }
         val results = ArrayList<Int>()
         var i = 0
         while (i < normalized.size && results.size < limit) {

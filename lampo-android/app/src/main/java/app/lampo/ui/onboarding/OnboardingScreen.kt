@@ -82,6 +82,7 @@ fun OnboardingScreen(onDone: () -> Unit) {
                 Text(
                     stringResource(p.title),
                     style = MaterialTheme.typography.displaySmall,
+                    color = MaterialTheme.colorScheme.onBackground,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.widthIn(max = 520.dp),
                 )

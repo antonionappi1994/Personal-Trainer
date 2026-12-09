@@ -23,6 +23,7 @@ class BookRepository(private val context: Context) {
     val bookmarks: StateFlow<List<Bookmark>> = _bookmarks.asStateFlow()
 
     val covers = CoverStore(context)
+    val images = ImageStore(context)
 
     fun get(id: String): Book? = _books.value.firstOrNull { it.id == id }
 
@@ -57,6 +58,7 @@ class BookRepository(private val context: Context) {
         mutateBookmarks { list -> list.filterNot { it.bookId == id } }
         textFile(id).delete()
         covers.delete(id)
+        images.delete(id)
     }
 
     fun bookmarksFor(id: String): List<Bookmark> =

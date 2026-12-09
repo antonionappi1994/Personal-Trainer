@@ -41,6 +41,10 @@ data class ReaderSettings(
     val punctuationPause: Boolean = true,
     val highlightOrp: Boolean = true,
     val rampUp: Boolean = true,
+    /** Tempo di ogni parola ponderato anche sulla sua lunghezza. */
+    val lengthWeighting: Boolean = true,
+    /** La barra di avanzamento scorre nel capitolo corrente invece che nell'intero libro. */
+    val chapterScope: Boolean = false,
     val theme: ReaderTheme = ReaderTheme.AUTO,
     val font: ReaderFont = ReaderFont.LITERATA,
     val chunkSize: Int = 1,

@@ -80,6 +80,7 @@ class RsvpEngine(
                         wpm = wpm,
                         punctuationPause = s.punctuationPause && k == end - 1,
                         rampStep = if (s.rampUp) step else null,
+                        lengthWeighting = s.lengthWeighting,
                     )
                 }
                 // Con più parole per volta l'occhio ne coglie diverse insieme: un po' di sconto.
@@ -87,7 +88,7 @@ class RsvpEngine(
                 val started = now()
                 delay(duration)
                 pendingMillis += now() - started
-                pendingWords += end - i
+                pendingWords += (i until end).count { app.lampo.parser.imageIndex(text.words[it]) == null }
                 if (end >= text.size) break
                 setIndex(end)
                 step++

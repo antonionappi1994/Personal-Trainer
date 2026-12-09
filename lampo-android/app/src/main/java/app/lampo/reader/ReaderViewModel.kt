@@ -128,6 +128,26 @@ class ReaderViewModel(app: Application, savedState: SavedStateHandle) : AndroidV
         seekTo(text.nextSentence(index.value))
     }
 
+    /** Inizio del capitolo corrente, o del precedente se siamo già all'inizio. */
+    fun previousChapter() {
+        val text = _state.value.text ?: return
+        val c = text.chapterAt(index.value)
+        val start = text.chapters[c].startIndex
+        seekTo(if (index.value - start > 10 || c == 0) start else text.chapters[c - 1].startIndex)
+    }
+
+    fun nextChapter() {
+        val text = _state.value.text ?: return
+        val c = text.chapterAt(index.value)
+        text.chapters.getOrNull(c + 1)?.let { seekTo(it.startIndex) }
+    }
+
+    fun setChapterScope(chapter: Boolean) = lampo.settings.update { it.copy(chapterScope = chapter) }
+
+    /** Immagine del libro ridotta a [maxSide] pixel. */
+    suspend fun loadImage(n: Int, maxSide: Int): android.graphics.Bitmap? =
+        withContext(Dispatchers.IO) { repository.images.load(bookId, n, maxSide) }
+
     fun changeWpm(delta: Int) = setWpm(settings.value.wpm + delta)
 
     fun setWpm(wpm: Int) {

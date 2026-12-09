@@ -186,7 +186,11 @@ fun LampoTheme(theme: ReaderTheme, content: @Composable () -> Unit) {
         }
     }
     CompositionLocalProvider(LocalLampoColors provides extra) {
-        MaterialTheme(colorScheme = colors, typography = LampoTypography, shapes = LampoShapes, content = content)
+        MaterialTheme(colorScheme = colors, typography = LampoTypography, shapes = LampoShapes) {
+            // Colore predefinito del testo che segue il tema anche fuori da Surface/Scaffold
+            // (altrimenti Material usa il nero, illeggibile sui temi scuri).
+            CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides colors.onBackground, content = content)
+        }
     }
 }
 

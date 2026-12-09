@@ -233,4 +233,22 @@
     <string name="onb3_title">Ogni libro, ogni articolo</string>
     <string name="onb3_body">Apri EPUB, PDF, MOBI, documenti Word e altro, o condividi un link dal browser. Tutto resta sul tuo dispositivo.</string>
     <string name="onb_start">Inizia a leggere</string>
+    <string name="image_token">[immagine]</string>
+    <string name="image_desc">Immagine del libro</string>
+    <string name="image_hold_hint">Tocca per tenerla sullo schermo</string>
+    <string name="image_paused_hint">In pausa · tocca per riprendere la lettura</string>
+    <string name="length_weighting">Velocità in base alla lunghezza</string>
+    <string name="length_weighting_desc">Le parole lunghe restano un po\' di più, quelle brevi scorrono più veloci</string>
+    <string name="prev_chapter">Capitolo precedente</string>
+    <string name="next_chapter">Capitolo successivo</string>
+    <string name="prev_page">Pagina precedente</string>
+    <string name="next_page">Pagina successiva</string>
+    <string name="chapter_x_of_y">Capitolo %1$d di %2$d</string>
+    <string name="page_x_of_y">Pagina %1$d di %2$d</string>
+    <string name="scrub_in">Scorri tra</string>
+    <string name="scrub_chapter">Capitolo</string>
+    <string name="scrub_page">Pagina</string>
+    <string name="scrub_book">Tutto il libro</string>
+    <string name="time_left_chapter">mancano %1$s alla fine del capitolo</string>
+    <string name="time_left_page">mancano %1$s alla fine della pagina</string>
 </resources>

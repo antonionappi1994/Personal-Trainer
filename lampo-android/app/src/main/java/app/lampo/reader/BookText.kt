@@ -1,5 +1,6 @@
 package app.lampo.reader
 
+import app.lampo.parser.imageIndex
 import java.util.BitSet
 
 data class Chapter(val title: String, val startIndex: Int)
@@ -13,6 +14,21 @@ class BookText(
     val size: Int get() = words.size
 
     fun isParagraphEnd(index: Int): Boolean = paragraphEnds[index]
+
+    /** Numero dell'immagine se la "parola" [index] è un'immagine del libro. */
+    fun imageAt(index: Int): Int? = words.getOrNull(index)?.let(::imageIndex)
+
+    /** Inizio e fine (esclusa) del capitolo [chapter]. */
+    fun chapterRange(chapter: Int): IntRange {
+        val start = chapters.getOrNull(chapter)?.startIndex ?: 0
+        val end = chapters.getOrNull(chapter + 1)?.startIndex ?: size
+        return start until end
+    }
+
+    /** I capitoli sono solo le pagine di un PDF senza sommario. */
+    val chaptersArePages: Boolean by lazy {
+        chapters.isNotEmpty() && chapters.all { it.title.startsWith(app.lampo.parser.PAGE_TITLE_PREFIX) }
+    }
 
     fun isSentenceBoundary(index: Int): Boolean =
         paragraphEnds[index] || Rsvp.isSentenceEnd(words[index])
@@ -87,7 +103,7 @@ class BookText(
     fun snippet(index: Int, words: Int = 12): String {
         val start = index.coerceIn(0, (size - 1).coerceAtLeast(0))
         val end = minOf(size, start + words)
-        return (start until end).joinToString(" ") { this.words[it] } + if (end < size) "…" else ""
+        return (start until end).filter { imageAt(it) == null }.joinToString(" ") { this.words[it] } + if (end < size) "…" else ""
     }
 
     fun nextSentence(index: Int): Int {

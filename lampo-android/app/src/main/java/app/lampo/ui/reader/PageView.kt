@@ -1,6 +1,24 @@
 package app.lampo.ui.reader
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
+import app.lampo.R
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -70,6 +88,7 @@ fun PageArea(
     settings: ReaderSettings,
     listState: LazyListState,
     onWordTap: (Int) -> Unit,
+    loadImage: suspend (n: Int, maxSide: Int) -> android.graphics.Bitmap?,
     modifier: Modifier = Modifier,
 ) {
     val text = model.text
@@ -90,7 +109,13 @@ fun PageArea(
                     modifier = Modifier.padding(top = 28.dp, bottom = 12.dp).widthIn(max = 720.dp),
                 )
             } else {
-                Paragraph(text, v, index, family, bodySize, onWordTap)
+                val start = text.paragraphStarts[v]
+                val image = if (text.paragraphEnd(v) - start == 1) text.imageAt(start) else null
+                if (image != null) {
+                    PageImage(image, start, index == start, loadImage, onWordTap)
+                } else {
+                    Paragraph(text, v, index, family, bodySize, onWordTap)
+                }
             }
         }
     }
@@ -147,4 +172,46 @@ private fun Paragraph(
                 }
             },
     )
+}
+
+/** Immagine del libro nella lettura tradizionale. */
+@Composable
+private fun PageImage(
+    n: Int,
+    wordIndex: Int,
+    current: Boolean,
+    loadImage: suspend (n: Int, maxSide: Int) -> android.graphics.Bitmap?,
+    onWordTap: (Int) -> Unit,
+) {
+    val bitmap by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, n) {
+        value = loadImage(n, 1400)?.asImageBitmap()
+    }
+    val shape = RoundedCornerShape(12.dp)
+    Box(
+        Modifier
+            .padding(vertical = 10.dp)
+            .widthIn(max = 720.dp)
+            .fillMaxWidth()
+            .then(if (current) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, shape) else Modifier)
+            .clip(shape)
+            .clickable { onWordTap(wordIndex) },
+        contentAlignment = Alignment.Center,
+    ) {
+        val b = bitmap
+        if (b != null) {
+            Image(
+                b,
+                contentDescription = stringResource(R.string.image_desc),
+                contentScale = ContentScale.FillWidth,
+                modifier = Modifier.fillMaxWidth().heightIn(max = 560.dp),
+            )
+        } else {
+            Icon(
+                Icons.Rounded.Image,
+                contentDescription = stringResource(R.string.image_desc),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(32.dp).size(48.dp),
+            )
+        }
+    }
 }

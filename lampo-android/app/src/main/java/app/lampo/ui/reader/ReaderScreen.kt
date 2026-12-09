@@ -1,6 +1,7 @@
 package app.lampo.ui.reader
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -122,7 +123,11 @@ fun ReaderScreen(onBack: () -> Unit, onPro: () -> Unit, vm: ReaderViewModel = vi
             Column {
                 TopAppBar(
                     title = {
-                        Column {
+                        Column(
+                            Modifier.clickable(enabled = text != null, onClickLabel = stringResource(R.string.contents)) {
+                                vm.pause(); showNavigator = true
+                            },
+                        ) {
                             Text(state.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
                             if (text != null) {
                                 val c = text.chapterAt(index)
@@ -180,7 +185,7 @@ fun ReaderScreen(onBack: () -> Unit, onPro: () -> Unit, vm: ReaderViewModel = vi
                 text != null && pageModel != null -> {
                     if (mode == ReadingMode.PAGE) {
                         val listState = rememberPageState(pageModel, index)
-                        PageArea(pageModel, index, settings, listState, onWordTap = vm::seekTo)
+                        PageArea(pageModel, index, settings, listState, onWordTap = vm::seekTo, loadImage = vm::loadImage)
                         ExtendedFloatingActionButton(
                             onClick = {
                                 // Se l'utente ha scorso lontano dalla parola corrente, riparte da ciò che vede.
@@ -196,7 +201,7 @@ fun ReaderScreen(onBack: () -> Unit, onPro: () -> Unit, vm: ReaderViewModel = vi
                             modifier = Modifier.align(Alignment.BottomEnd).padding(20.dp),
                         )
                     } else {
-                        FlashLayout(vm, text, index, frameEnd, playing, settings, effectiveWpm)
+                        FlashLayout(vm, text, index, frameEnd, playing, settings, effectiveWpm, onChapters = { showNavigator = true })
                     }
                 }
             }
@@ -245,8 +250,9 @@ private fun FlashLayout(
     playing: Boolean,
     settings: ReaderSettings,
     effectiveWpm: Int,
+    onChapters: () -> Unit,
 ) {
-        val isPro by vm.isPro.collectAsStateWithLifecycle()
+    val isPro by vm.isPro.collectAsStateWithLifecycle()
     val maxWpm = if (isPro) ReaderSettings.MAX_WPM else ReaderSettings.FREE_MAX_WPM
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth >= 600.dp && maxWidth > maxHeight
@@ -263,6 +269,7 @@ private fun FlashLayout(
                 onNextSentence = vm::nextSentence,
                 onWpmDelta = vm::changeWpm,
                 onJump = vm::seekTo,
+                loadImage = vm::loadImage,
                 modifier = m,
             )
         }
@@ -281,6 +288,10 @@ private fun FlashLayout(
                 onNext = vm::nextSentence,
                 onWpm = vm::setWpm,
                 onWpmDelta = vm::changeWpm,
+                onPrevChapter = vm::previousChapter,
+                onNextChapter = vm::nextChapter,
+                onChapters = { vm.pause(); onChapters() },
+                onChapterScope = vm::setChapterScope,
                 modifier = m,
             )
         }

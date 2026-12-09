@@ -40,6 +40,11 @@ class BackupManager(
                     text.inputStream().use { it.copyTo(zip) }
                     zip.closeEntry()
                 }
+                books.images.dir(b.id).listFiles()?.forEach { img ->
+                    zip.putNextEntry(ZipEntry("lampo/images/${b.id}/${img.name}"))
+                    img.inputStream().use { it.copyTo(zip) }
+                    zip.closeEntry()
+                }
                 val cover = books.covers.file(b.id)
                 if (cover.exists()) {
                     zip.putNextEntry(ZipEntry("lampo/covers/${b.id}.jpg"))
@@ -67,6 +72,15 @@ class BackupManager(
                         if (id.matches(idPattern)) {
                             books.booksDir().mkdirs()
                             books.textFile(id).outputStream().use { zip.copyTo(it) }
+                        }
+                    }
+                    name.startsWith("lampo/images/") && name.endsWith(".img") -> {
+                        val parts = name.removePrefix("lampo/images/").split("/")
+                        val n = parts.getOrNull(1)?.removeSuffix(".img")?.toIntOrNull()
+                        if (parts.size == 2 && parts[0].matches(idPattern) && n != null) {
+                            val f = books.images.file(parts[0], n)
+                            f.parentFile?.mkdirs()
+                            f.outputStream().use { zip.copyTo(it) }
                         }
                     }
                     name.startsWith("lampo/covers/") && name.endsWith(".jpg") -> {

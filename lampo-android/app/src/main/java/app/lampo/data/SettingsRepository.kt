@@ -39,6 +39,8 @@ class SettingsRepository(context: Context) {
             punctuationPause = prefs.getBoolean("punctuationPause", d.punctuationPause),
             highlightOrp = prefs.getBoolean("highlightOrp", d.highlightOrp),
             rampUp = prefs.getBoolean("rampUp", d.rampUp),
+            lengthWeighting = prefs.getBoolean("lengthWeighting", d.lengthWeighting),
+            chapterScope = prefs.getBoolean("chapterScope", d.chapterScope),
             theme = enumOf("readerTheme", d.theme),
             font = enumOf("font", d.font),
             chunkSize = prefs.getInt("chunk", d.chunkSize),
@@ -58,6 +60,8 @@ class SettingsRepository(context: Context) {
             .putBoolean("punctuationPause", s.punctuationPause)
             .putBoolean("highlightOrp", s.highlightOrp)
             .putBoolean("rampUp", s.rampUp)
+            .putBoolean("lengthWeighting", s.lengthWeighting)
+            .putBoolean("chapterScope", s.chapterScope)
             .putString("readerTheme", s.theme.name)
             .putString("font", s.font.name)
             .putInt("chunk", s.chunkSize)

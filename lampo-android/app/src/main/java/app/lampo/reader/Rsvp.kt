@@ -1,5 +1,6 @@
 package app.lampo.reader
 
+import app.lampo.parser.imageIndex
 import kotlin.math.min
 
 /**
@@ -41,8 +42,14 @@ object Rsvp {
 
     fun isSentenceEnd(word: String): Boolean = trailingPunctuation(word)?.let { it in SENTENCE_END } == true
 
+    /**
+     * Peso della lunghezza: una parola di 5 lettere vale 1, le più corte scorrono
+     * più in fretta e le più lunghe restano di più (fra 0,8 e 1,6).
+     */
+    fun lengthFactor(letters: Int): Double = (0.7 + 0.06 * letters).coerceIn(0.8, 1.6)
+
     /** Moltiplicatore della durata base di una parola. */
-    fun delayFactor(word: String, paragraphEnd: Boolean, punctuationPause: Boolean): Double {
+    fun delayFactor(word: String, paragraphEnd: Boolean, punctuationPause: Boolean, lengthWeighting: Boolean = true): Double {
         var factor = 1.0
         if (punctuationPause) {
             val p = trailingPunctuation(word)
@@ -54,7 +61,7 @@ object Rsvp {
             }
         }
         val letters = word.count { it.isLetterOrDigit() }
-        if (letters > 7) factor *= 1.0 + min(letters - 7, 8) * 0.04
+        factor *= if (lengthWeighting) lengthFactor(letters) else if (letters > 7) 1.0 + min(letters - 7, 8) * 0.04 else 1.0
         return factor
     }
 
@@ -65,9 +72,12 @@ object Rsvp {
         wpm: Int,
         punctuationPause: Boolean,
         rampStep: Int? = null,
+        lengthWeighting: Boolean = true,
     ): Long {
+        // Le immagini restano sullo schermo per un tempo fisso, indipendente dalla velocità.
+        if (imageIndex(word) != null) return IMAGE_MS
         val base = 60_000.0 / wpm.coerceAtLeast(1)
-        var factor = delayFactor(word, paragraphEnd, punctuationPause)
+        var factor = delayFactor(word, paragraphEnd, punctuationPause, lengthWeighting)
         if (rampStep != null && rampStep < RAMP_WORDS) {
             // Le prime parole dopo l'avvio partono a metà velocità e accelerano.
             factor *= 1.0 + (RAMP_WORDS - rampStep).toDouble() / RAMP_WORDS
@@ -76,4 +86,5 @@ object Rsvp {
     }
 
     const val RAMP_WORDS = 10
+    const val IMAGE_MS = 3_000L
 }

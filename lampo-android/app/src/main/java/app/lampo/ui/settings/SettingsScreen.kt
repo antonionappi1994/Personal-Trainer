@@ -170,6 +170,9 @@ fun SettingsScreen(
             ToggleRow(stringResource(R.string.punctuation_pause), stringResource(R.string.punctuation_pause_desc), settings.punctuationPause) { v ->
                 app.settings.update { it.copy(punctuationPause = v) }
             }
+            ToggleRow(stringResource(R.string.length_weighting), stringResource(R.string.length_weighting_desc), settings.lengthWeighting) { v ->
+                app.settings.update { it.copy(lengthWeighting = v) }
+            }
             ToggleRow(stringResource(R.string.highlight_orp), stringResource(R.string.highlight_orp_desc), settings.highlightOrp) { v ->
                 app.settings.update { it.copy(highlightOrp = v) }
             }

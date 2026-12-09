@@ -10,6 +10,9 @@ import app.lampo.parser.DetectedFormat
 import app.lampo.parser.FormatSniffer
 import app.lampo.parser.ParseError
 import app.lampo.parser.ParsedBook
+import app.lampo.parser.ParsedChapter
+import app.lampo.parser.imageIndex
+import app.lampo.parser.imageMarker
 import app.lampo.parser.Parsers
 import app.lampo.parser.PdfParser
 import app.lampo.reader.Tokenizer
@@ -161,13 +164,15 @@ object BookImporter {
         onProgress: (ImportProgress) -> Unit,
     ): String {
         onProgress(ImportProgress(ImportProgress.Stage.PREPARING))
+        val book = saveImages(app, id, parsed)
         val textFile = app.books.textFile(id)
         textFile.parentFile?.mkdirs()
-        Tokenizer.writeCache(parsed, textFile)
+        Tokenizer.writeCache(book, textFile)
         val wordCount = Tokenizer.readCache(textFile).size
         if (wordCount == 0) {
             textFile.delete()
             app.books.covers.delete(id)
+            app.books.images.delete(id)
             throw BookParseException(ParseError.NO_TEXT)
         }
         val now = System.currentTimeMillis()
@@ -185,6 +190,27 @@ object BookImporter {
             )
         )
         return id
+    }
+
+    /**
+     * Salva le immagini del libro e rinumera i segnaposto: quelle che Android non sa
+     * decodificare vengono tolte dal testo.
+     */
+    private fun saveImages(app: LampoApplication, id: String, parsed: ParsedBook): ParsedBook {
+        app.books.images.delete(id)
+        if (parsed.images.isEmpty()) return parsed
+        val newIndex = HashMap<Int, Int>()
+        var next = 0
+        parsed.images.forEachIndexed { i, bytes ->
+            if (app.books.images.save(id, next, bytes)) newIndex[i] = next++
+        }
+        val chapters = parsed.chapters.map { ch ->
+            ParsedChapter(ch.title, ch.paragraphs.mapNotNull { p ->
+                val i = imageIndex(p) ?: return@mapNotNull p
+                newIndex[i]?.let { imageMarker(it) }
+            })
+        }
+        return ParsedBook(parsed.title, parsed.author, chapters, parsed.coverImage)
     }
 
     private fun formatOf(f: DetectedFormat): BookFormat = when (f) {
