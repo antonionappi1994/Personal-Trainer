@@ -2,7 +2,10 @@ package app.lampo.parser
 
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
+import org.jsoup.nodes.TextNode
 import org.jsoup.parser.Parser
+import org.jsoup.select.NodeTraversor
+import org.jsoup.select.NodeVisitor
 import java.io.File
 import java.nio.charset.Charset
 import java.util.Base64
@@ -72,21 +75,30 @@ object Fb2Parser {
             name.ifEmpty { child(a, "nickname")?.text()?.let(TextClean::normalize).orEmpty() }
         }?.takeIf { it.isNotEmpty() }
 
+        val binaries = HashMap<String, Element>()
+        for (b in root.allElements) if (local(b) == "binary") binaries.putIfAbsent(b.attr("id"), b)
+        val cover = cover(binaries, titleInfo)
+        val images = InlineImages(cover)
+        val imageFor = { el: Element ->
+            imageId(el)?.let { id -> images.add(id) { binaries[id]?.let(::decodeBinary) } }
+        }
+
         val chapters = ArrayList<ParsedChapter>()
         for (body in children(root, "body")) {
             val name = body.attr("name").lowercase()
             if (name == "notes" || name == "footnotes" || name == "comments") continue
-            Builder(chapters).apply {
+            Builder(chapters, imageFor).apply {
                 walkSection(body, isBody = true)
                 flush()
             }
         }
-        if (chapters.isEmpty()) throw BookParseException(ParseError.NO_TEXT)
-        return ParsedBook(title, author, chapters, cover(root, titleInfo))
+        val (withImages, imageList) = images.finish(chapters)
+        if (withImages.isEmpty()) throw BookParseException(ParseError.NO_TEXT)
+        return ParsedBook(title, author, withImages, cover, imageList)
     }
 
     /** Costruisce i capitoli visitando le sezioni in ordine. */
-    private class Builder(val out: MutableList<ParsedChapter>) {
+    private class Builder(val out: MutableList<ParsedChapter>, val image: (Element) -> String?) {
         var title = ""
         var paragraphs = ArrayList<String>()
         /** Quanti paragrafi iniziali sono solo titoli di sezione (nessun testo vero). */
@@ -131,26 +143,53 @@ object Fb2Parser {
                             walkSection(child)
                         }
                     }
-                    else -> paragraphs += blockParagraphs(child)
+                    else -> paragraphs += blockParagraphs(child, image)
                 }
             }
         }
     }
 
-    /** Paragrafi contenuti in un elemento di blocco (p, poem, cite, epigraph, table...). */
-    private fun blockParagraphs(e: Element): List<String> {
+    /**
+     * Paragrafi contenuti in un elemento di blocco (p, poem, cite, epigraph, table...). Con
+     * [image], ogni `<image>` diventa il paragrafo restituito da [image] (segnaposto o null);
+     * un'immagine dentro un paragrafo lo divide in due.
+     */
+    private fun blockParagraphs(e: Element, image: ((Element) -> String?)? = null): List<String> {
         val out = ArrayList<String>()
+        fun add(text: String) {
+            TextClean.normalize(text).takeIf { it.isNotEmpty() }?.let { out += it }
+        }
+        fun text(el: Element) {
+            if (image == null || el.allElements.none { local(it) == "image" }) {
+                add(el.text())
+                return
+            }
+            val sb = StringBuilder()
+            NodeTraversor.traverse(NodeVisitor { node, _ ->
+                if (node is TextNode) {
+                    sb.append(node.wholeText)
+                } else if (node is Element && local(node) == "image") {
+                    image(node)?.let {
+                        add(sb.toString())
+                        sb.setLength(0)
+                        out += it
+                    }
+                }
+            }, el)
+            add(sb.toString())
+        }
         fun visit(el: Element) {
             val name = local(el)
             when {
+                name == "image" && image != null -> image(el)?.let { out += it }
                 name in skippedTags -> Unit
-                name in paragraphTags -> TextClean.normalize(el.text()).takeIf { it.isNotEmpty() }?.let { out += it }
-                el.children().isEmpty() -> TextClean.normalize(el.text()).takeIf { it.isNotEmpty() }?.let { out += it }
+                name in paragraphTags -> text(el)
+                el.children().isEmpty() -> text(el)
                 else -> {
                     // Testo "sciolto" dentro un contenitore (FB2 non valido ma frequente).
                     val loose = el.textNodes().joinToString(" ") { it.text() }
                     if (loose.isNotBlank()) {
-                        TextClean.normalize(el.text()).takeIf { it.isNotEmpty() }?.let { out += it }
+                        text(el)
                     } else {
                         el.children().forEach(::visit)
                     }
@@ -161,18 +200,22 @@ object Fb2Parser {
         return out
     }
 
-    private fun cover(root: Element, titleInfo: Element?): ByteArray? {
+    private fun cover(binaries: Map<String, Element>, titleInfo: Element?): ByteArray? {
         val image = titleInfo?.let { child(it, "coverpage") }?.let { cp -> cp.allElements.firstOrNull { local(it) == "image" } }
             ?: return null
-        val href = image.attributes().firstOrNull { it.key == "href" || it.key.endsWith(":href") }?.value ?: return null
-        val id = href.removePrefix("#")
-        val binary = root.allElements.firstOrNull { local(it) == "binary" && it.attr("id") == id } ?: return null
-        return try {
-            Base64.getMimeDecoder().decode(binary.wholeText().trim())
-        } catch (e: IllegalArgumentException) {
-            null
-        }?.takeIf { it.isNotEmpty() }
+        return imageId(image)?.let { binaries[it] }?.let(::decodeBinary)
     }
+
+    /** Id del `<binary>` a cui rimanda `<image l:href="#id">` (qualsiasi prefisso per xlink). */
+    private fun imageId(image: Element): String? =
+        image.attributes().firstOrNull { it.key == "href" || it.key.endsWith(":href") }?.value
+            ?.trim()?.removePrefix("#")?.takeIf { it.isNotEmpty() }
+
+    private fun decodeBinary(binary: Element): ByteArray? = try {
+        Base64.getMimeDecoder().decode(binary.wholeText().trim())
+    } catch (e: IllegalArgumentException) {
+        null
+    }?.takeIf { it.isNotEmpty() }
 
     /** Decodifica rispettando BOM e la codifica dichiarata nella dichiarazione XML. */
     internal fun decode(bytes: ByteArray): String {

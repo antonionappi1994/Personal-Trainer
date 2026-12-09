@@ -10,6 +10,7 @@ import org.jsoup.select.NodeTraversor
 import org.jsoup.select.NodeVisitor
 import java.io.File
 import java.net.URLDecoder
+import java.util.Base64
 import java.util.zip.ZipFile
 
 /** Estrae titolo, autore e testo (capitolo per capitolo) da un file EPUB 2/3. */
@@ -42,6 +43,11 @@ object EpubParser {
             return zip.getInputStream(entry).use { it.readBytes() }
         }
         fun read(path: String): String? = readBytes(path)?.toString(Charsets.UTF_8)
+        fun readImage(path: String): ByteArray? {
+            val entry = zip.getEntry(path) ?: entries[path.lowercase()] ?: return null
+            if (entry.isDirectory || entry.size > InlineImages.MAX_BYTES) return null
+            return zip.getInputStream(entry).use { it.readBytes() }
+        }
 
         checkDrm(entries.containsKey("meta-inf/rights.xml"), read("META-INF/encryption.xml"))
 
@@ -80,6 +86,18 @@ object EpubParser {
             ncx?.let { item -> read(item.path)?.let { readNcxToc(it, item.path.substringBeforeLast('/', ""), tocTitles) } }
         }
 
+        val cover = findCover(metadata, manifest)?.let { readBytes(it.path) }?.takeIf { it.isNotEmpty() }
+        val images = InlineImages(cover)
+        fun imageFor(baseDir: String, el: Element): String? {
+            val src = imageSource(el) ?: return null
+            if (src.startsWith("data:", ignoreCase = true)) return images.add(dataUri(src))
+            // Risorse remote (http:, https:...) non sono scaricate.
+            if (uriScheme.containsMatchIn(src)) return null
+            val path = resolve(baseDir, src.substringBefore('#').substringBefore('?'))
+            if (path.isEmpty()) return null
+            return images.add(path) { readImage(path) }
+        }
+
         val chapters = ArrayList<ParsedChapter>()
         val itemRefs = spine.allElements.filter { local(it) == "itemref" }
         for (ref in itemRefs) {
@@ -89,7 +107,8 @@ object EpubParser {
             val html = read(item.path) ?: continue
             val doc = Jsoup.parse(html)
             val body = doc.body()
-            val paragraphs = htmlToParagraphs(body)
+            val baseDir = item.path.substringBeforeLast('/', "")
+            val paragraphs = htmlToParagraphs(body) { imageFor(baseDir, it) }
             if (paragraphs.isEmpty()) continue
             val chapterTitle = tocTitles[item.path]
                 ?: body.selectFirst("h1, h2, h3")?.text()?.let(TextClean::normalize)?.takeIf { it.isNotEmpty() }
@@ -97,9 +116,9 @@ object EpubParser {
                 ?: ""
             chapters += ParsedChapter(chapterTitle, paragraphs)
         }
-        if (chapters.isEmpty()) throw BookParseException(ParseError.NO_TEXT)
-        val cover = findCover(metadata, manifest)?.let { readBytes(it.path) }?.takeIf { it.isNotEmpty() }
-        return ParsedBook(title, author, chapters, cover)
+        val (withImages, imageList) = images.finish(chapters)
+        if (withImages.isEmpty()) throw BookParseException(ParseError.NO_TEXT)
+        return ParsedBook(title, author, withImages, cover, imageList)
     }
 
     /** DRM: `rights.xml` (Adobe), o risorse cifrate con algoritmi diversi dall'offuscamento dei font. */
@@ -155,8 +174,30 @@ object EpubParser {
         }
     }
 
-    /** Converte il corpo HTML in paragrafi di testo semplice. */
-    fun htmlToParagraphs(root: Element): List<String> {
+    private val uriScheme = Regex("^[a-zA-Z][a-zA-Z0-9+.-]*:")
+
+    /** Indirizzo di un'immagine: `<img src>`, `<image xlink:href>` / `<image href>` (SVG). */
+    internal fun imageSource(el: Element): String? =
+        listOf("src", "xlink:href", "href").map { el.attr(it).trim() }.firstOrNull { it.isNotEmpty() }
+
+    /** Byte di un URI `data:...;base64,...`, o null. */
+    internal fun dataUri(uri: String): ByteArray? {
+        val comma = uri.indexOf(',')
+        if (comma < 0 || !uri.substring(0, comma).endsWith(";base64", ignoreCase = true)) return null
+        if ((uri.length - comma) / 4 * 3 > InlineImages.MAX_BYTES) return null
+        return try {
+            Base64.getMimeDecoder().decode(uri.substring(comma + 1))
+        } catch (e: IllegalArgumentException) {
+            null
+        }
+    }
+
+    /**
+     * Converte il corpo HTML in paragrafi di testo semplice. Con [image], ogni `<img>` /
+     * `<image>` (SVG) diventa il paragrafo restituito da [image] (un segnaposto, o null per
+     * saltarla); un'immagine in mezzo a un paragrafo lo divide in due.
+     */
+    fun htmlToParagraphs(root: Element, image: ((Element) -> String?)? = null): List<String> {
         val out = ArrayList<String>()
         val sb = StringBuilder()
         fun flush() {
@@ -171,6 +212,13 @@ object EpubParser {
                     is Element -> {
                         val name = node.normalName()
                         if (name == "br" || name in blockTags) flush()
+                        if (image != null && (name == "img" || name == "image")) {
+                            // Un'immagine scartata (es. spaziatore) non divide il paragrafo.
+                            image(node)?.let {
+                                flush()
+                                out += it
+                            }
+                        }
                     }
                 }
             }

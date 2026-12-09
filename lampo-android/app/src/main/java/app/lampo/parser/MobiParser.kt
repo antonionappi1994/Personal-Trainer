@@ -17,7 +17,8 @@ object MobiParser {
 
     private const val NULL_INDEX = 0xFFFFFFFFL
     private const val BREAK = "\u0001"
-    private const val HEADING = "\u0003"
+    // Non "\u0003": è il prefisso dei segnaposto delle immagini ([IMAGE_PREFIX]).
+    private const val HEADING = "\u0004"
 
     /** Header MOBI (record 0, o il record 0 della parte KF8 di un file combinato). */
     internal class MobiHeader(
@@ -83,16 +84,27 @@ object MobiParser {
             }
         }
 
-        val chapters = kf8Header?.let { h ->
+        val cover = cover(records, header)
+        val (chapters, images) = kf8Header?.let { h ->
             if (h.encryption != 0) throw BookParseException(ParseError.DRM_PROTECTED)
             try {
-                htmlToChapters(extractText(records, h, kf8Base), kf8 = true).takeIf { it.isNotEmpty() }
+                // Risorse KF8: nei file autonomi contano dal primo record di risorse dell'header
+                // KF8; nei file combinati si prova anche l'indice relativo alla parte KF8 e
+                // quello della parte MOBI 6 (le immagini sono spesso condivise).
+                val own = h.firstImageIndex.takeIf { it != NULL_INDEX }
+                val bases = listOfNotNull(own?.plus(kf8Base), own, header.firstImageIndex)
+                buildChapters(records, extractText(records, h, kf8Base), kf8 = true, bases, cover)
+                    .takeIf { it.first.isNotEmpty() }
             } catch (e: BookParseException) {
                 if (kf8Base == 0) throw e else null
             } catch (e: Exception) {
                 if (kf8Base == 0) throw e else null
             }
-        } ?: if (kf8Base != 0) htmlToChapters(extractText(records, header, 0), kf8 = false) else emptyList()
+        } ?: if (kf8Base != 0) {
+            buildChapters(records, extractText(records, header, 0), kf8 = false, listOf(header.firstImageIndex), cover)
+        } else {
+            emptyList<ParsedChapter>() to emptyList()
+        }
         if (chapters.isEmpty()) throw BookParseException(ParseError.NO_TEXT)
 
         val meta = kf8Header ?: header
@@ -102,7 +114,8 @@ object MobiParser {
             title = title?.let(TextClean::normalize)?.takeIf { it.isNotEmpty() },
             author = author?.let(TextClean::normalize)?.takeIf { it.isNotEmpty() },
             chapters = chapters,
-            coverImage = cover(records, header),
+            coverImage = cover,
+            images = images,
         )
     }
 
@@ -275,6 +288,44 @@ object MobiParser {
         return minOf(num, size)
     }
 
+    // ---- Immagini ----
+
+    private val kindleEmbed = Regex("kindle:embed:([0-9A-Va-v]+)")
+    private val recIndexAttrs = listOf("recindex", "hirecindex", "lorecindex")
+
+    /**
+     * Capitoli e immagini dall'HTML. [bases] sono gli indici candidati del primo record di
+     * immagini/risorse: `recindex` (MOBI 6) e `kindle:embed:XXXX` (KF8, base 32) contano da 1.
+     */
+    private fun buildChapters(
+        records: List<ByteArray>,
+        html: String,
+        kf8: Boolean,
+        bases: List<Long>,
+        cover: ByteArray?,
+    ): Pair<List<ParsedChapter>, List<ByteArray>> {
+        val images = InlineImages(cover)
+        val valid = bases.filter { it != NULL_INDEX && it in 0 until records.size.toLong() }.distinct()
+        val base = if (valid.size > 1) chooseBase(records, html, valid) else valid.firstOrNull()
+        val resolver: ((Element) -> String?)? = base?.let { b -> { el -> imageFor(records, images, b, el) } }
+        return images.finish(htmlToChapters(html, kf8, resolver))
+    }
+
+    /** La base con cui il maggior numero di riferimenti `kindle:embed` porta a un'immagine. */
+    private fun chooseBase(records: List<ByteArray>, html: String, bases: List<Long>): Long {
+        val refs = kindleEmbed.findAll(html).mapNotNull { it.groupValues[1].toLongOrNull(32) }.distinct().take(64).toList()
+        return bases.maxByOrNull { b -> refs.count { n -> records.getOrNull((b + n - 1).toInt())?.let(::isImage) == true } }!!
+    }
+
+    private fun imageFor(records: List<ByteArray>, images: InlineImages, base: Long, el: Element): String? {
+        val n = recIndexAttrs.firstNotNullOfOrNull { el.attr(it).trim().toLongOrNull() }
+            ?: EpubParser.imageSource(el)?.let { kindleEmbed.find(it)?.groupValues?.get(1)?.toLongOrNull(32) }
+            ?: return null
+        val idx = base + n - 1
+        if (n < 1 || idx >= records.size) return null
+        return images.add(idx) { records[idx.toInt()].takeIf(::isImage) }
+    }
+
     // ---- HTML → capitoli ----
 
     private val xmlDecl = Regex("<\\?xml[^>]*\\?>", RegexOption.IGNORE_CASE)
@@ -306,9 +357,10 @@ object MobiParser {
 
     /**
      * Divide l'HTML ai `<mbp:pagebreak>`; se assenti e il file è KF8, ai titoli h1/h2.
-     * Il titolo del capitolo è il primo h1–h3 della parte, altrimenti "".
+     * Il titolo del capitolo è il primo h1–h3 della parte, altrimenti "". Le immagini
+     * diventano i paragrafi restituiti da [image] (vedi [EpubParser.htmlToParagraphs]).
      */
-    internal fun htmlToChapters(html: String, kf8: Boolean): List<ParsedChapter> {
+    internal fun htmlToChapters(html: String, kf8: Boolean, image: ((Element) -> String?)? = null): List<ParsedChapter> {
         val cleaned = html.replace(xmlDecl, "").replace(doctype, "").let(::removeHeads)
         val doc = Jsoup.parse(cleaned)
         doc.select("head, title, script, style, link, meta, guide").remove()
@@ -331,7 +383,7 @@ object MobiParser {
             current = ArrayList()
             title = null
         }
-        for (p in EpubParser.htmlToParagraphs(body)) {
+        for (p in EpubParser.htmlToParagraphs(body, image)) {
             when {
                 p.startsWith(BREAK) -> close()
                 p.startsWith(HEADING) -> {
@@ -374,7 +426,8 @@ object MobiParser {
         return (b0 == 0xFF && b1 == 0xD8) || // JPEG
             (b0 == 0x89 && b[1] == 'P'.code.toByte() && b[2] == 'N'.code.toByte() && b[3] == 'G'.code.toByte()) ||
             (b0 == 'G'.code && b1 == 'I'.code && b[2] == 'F'.code.toByte()) ||
-            (b0 == 'B'.code && b1 == 'M'.code)
+            (b0 == 'B'.code && b1 == 'M'.code) ||
+            (b.size >= 12 && String(b, 0, 4, Charsets.ISO_8859_1) == "RIFF" && String(b, 8, 4, Charsets.ISO_8859_1) == "WEBP")
     }
 
     // ---- Utilità ----

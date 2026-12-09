@@ -40,7 +40,8 @@ object PdfCleanup {
         if (pages.size >= MIN_PAGES_FOR_RUNNING) {
             val counts = HashMap<String, Int>()
             pages.forEachIndexed { i, lines ->
-                edges[i].map { key(lines[it]) }.filter { it.isNotEmpty() }.toSet().forEach { counts[it] = (counts[it] ?: 0) + 1 }
+                edges[i].filter { !isImage(lines[it]) }.map { key(lines[it]) }.filter { it.isNotEmpty() }.toSet()
+                    .forEach { counts[it] = (counts[it] ?: 0) + 1 }
             }
             counts.filterTo(HashMap()) { (_, n) -> n * 10 >= pages.size * 4 }.keys.let(running::addAll)
         }
@@ -50,7 +51,7 @@ object PdfCleanup {
             BooleanArray(lines.size) { j ->
                 val line = lines[j]
                 when {
-                    line.isBlank() -> true
+                    line.isBlank() || isImage(line) -> true
                     isPageNumber(line, atEdge = j in edge, atBottom = j in bottom) -> false
                     j in edge && key(line) in running -> false
                     else -> true
@@ -58,6 +59,9 @@ object PdfCleanup {
             }
         }
     }
+
+    /** Segnaposto di un'immagine ([imageMarker]): mai tolto, mai unito al testo. */
+    private fun isImage(p: String): Boolean = imageIndex(p.trim()) != null
 
     private fun key(line: String): String = line.trim().replace(digits, "#").replace(spaces, " ").lowercase()
 
@@ -82,6 +86,7 @@ object PdfCleanup {
      * (pagina 0-based → titolo, es. dal sommario del PDF) le pagine sono raggruppate, le pagine
      * prima del primo inizio formano un capitolo senza titolo, e un paragrafo interrotto a fine
      * pagina (senza punteggiatura finale) viene unito al primo della pagina seguente.
+     * I segnaposto delle immagini restano paragrafi a sé e non sono mai uniti al testo.
      */
     fun buildChapters(pages: List<List<String>>, starts: List<Pair<Int, String>>): List<ParsedChapter> {
         if (starts.isEmpty()) {
@@ -113,16 +118,21 @@ object PdfCleanup {
             }
             if (ps.isEmpty()) continue
             appendPage(current, ps, lastPageEndedOpen)
-            lastPageEndedOpen = !sentenceEnd.containsMatchIn(current.last())
+            lastPageEndedOpen = current.lastOrNull { !isImage(it) }?.let { !sentenceEnd.containsMatchIn(it) } ?: false
         }
         if (current.isNotEmpty()) chapters += ParsedChapter(title, current)
         return chapters
     }
 
+    /**
+     * Aggiunge i paragrafi di una pagina. Con [joinFirst] il primo continua l'ultimo paragrafo
+     * di testo, anche se dopo questo ci sono immagini (che restano dopo il paragrafo unito).
+     */
     private fun appendPage(current: MutableList<String>, ps: List<String>, joinFirst: Boolean) {
         if (ps.isEmpty()) return
-        if (joinFirst && current.isNotEmpty()) {
-            current[current.lastIndex] = joinParagraphs(current.last(), ps[0])
+        val at = if (joinFirst && !isImage(ps[0])) current.indexOfLast { !isImage(it) } else -1
+        if (at >= 0) {
+            current[at] = joinParagraphs(current[at], ps[0])
             current.addAll(ps.subList(1, ps.size))
         } else {
             current.addAll(ps)
@@ -146,6 +156,7 @@ object PdfCleanup {
         val t = simplify(title)
         if (t.length < 3) return -1
         return ps.indexOfFirst { p ->
+            if (isImage(p)) return@indexOfFirst false
             val s = simplify(p)
             s.isNotEmpty() && (s == t || (s.length >= 4 && t.startsWith(s)) || (s.startsWith(t) && p.length <= title.length + 40))
         }

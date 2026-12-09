@@ -2,6 +2,7 @@ package app.lampo
 
 import app.lampo.parser.PdfCleanup
 import app.lampo.parser.PdfPageLines
+import app.lampo.parser.imageMarker
 import app.lampo.parser.pageTitle
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -99,5 +100,32 @@ class PdfCleanupTest {
             chapters[1].paragraphs,
         )
         assertEquals(listOf("Capitolo 2", "Testo del due senza punto Nuova pagina."), chapters[2].paragraphs)
+    }
+
+    @Test
+    fun imageMarkersAreNeverJoinedRemovedOrTakenForHeadings() {
+        val m0 = imageMarker(0)
+        val m1 = imageMarker(1)
+        val m100 = imageMarker(100)
+        val pages = listOf(
+            listOf("Capitolo 1", "Una frase che continua nella pagina succes-", m0),
+            listOf(m1),
+            listOf("siva e qui finisce."),
+            // Il segnaposto "\u0003100" non è il titolo "100" del sommario.
+            listOf("Coda del capitolo", m100, "Altro."),
+        )
+        val chapters = PdfCleanup.buildChapters(pages, listOf(0 to "Capitolo 1", 3 to "100"))
+        assertEquals(listOf("Capitolo 1", "100"), chapters.map { it.title })
+        assertEquals(
+            listOf("Capitolo 1", "Una frase che continua nella pagina successiva e qui finisce.", m0, m1),
+            chapters[0].paragraphs,
+        )
+        assertEquals(listOf("Coda del capitolo", m100, "Altro."), chapters[1].paragraphs)
+        // Senza sommario: una pagina di sole immagini è comunque una voce.
+        assertEquals(listOf(m1), PdfCleanup.buildChapters(pages, emptyList())[1].paragraphs)
+        // Righe-segnaposto identiche in testa a ogni pagina non sono intestazioni ripetute.
+        val words = listOf("alfa", "beta", "gamma", "delta", "epsilon")
+        val lines = words.map { listOf(m0, "Testo $it della pagina.", "Altra riga, $it.") }
+        assertEquals(lines, PdfCleanup.removeRunningHeadersAndFooters(lines))
     }
 }
