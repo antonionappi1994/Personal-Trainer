@@ -45,3 +45,6 @@ prisma/dev.db
 prisma/dev.db-journal
 
 !.env.example
+
+# Claude Code agent worktrees
+/.claude/worktrees/
