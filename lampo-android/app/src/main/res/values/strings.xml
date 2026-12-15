@@ -263,4 +263,13 @@
     <string name="scrub_book">Whole book</string>
     <string name="time_left_chapter">%1$s left in the chapter</string>
     <string name="time_left_page">%1$s left on the page</string>
+    <string name="coupon_button">Have a coupon?</string>
+    <string name="coupon_settings_desc">Enter a code to unlock Lampo Pro</string>
+    <string name="coupon_title">Redeem a coupon</string>
+    <string name="coupon_desc">Enter your code to unlock Lampo Pro for free.</string>
+    <string name="coupon_field">Coupon code</string>
+    <string name="coupon_redeem">Redeem</string>
+    <string name="coupon_invalid">Invalid code</string>
+    <string name="coupon_success_title">Lampo Pro unlocked</string>
+    <string name="coupon_success">Enjoy every Pro feature, no limits.</string>
 </resources>

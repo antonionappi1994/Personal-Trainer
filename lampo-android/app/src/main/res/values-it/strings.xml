@@ -251,4 +251,13 @@
     <string name="scrub_book">Tutto il libro</string>
     <string name="time_left_chapter">mancano %1$s alla fine del capitolo</string>
     <string name="time_left_page">mancano %1$s alla fine della pagina</string>
+    <string name="coupon_button">Hai un coupon?</string>
+    <string name="coupon_settings_desc">Inserisci un codice per sbloccare Lampo Pro</string>
+    <string name="coupon_title">Riscatta un coupon</string>
+    <string name="coupon_desc">Inserisci il tuo codice per sbloccare Lampo Pro gratuitamente.</string>
+    <string name="coupon_field">Codice coupon</string>
+    <string name="coupon_redeem">Riscatta</string>
+    <string name="coupon_invalid">Codice non valido</string>
+    <string name="coupon_success_title">Lampo Pro sbloccato</string>
+    <string name="coupon_success">Goditi tutte le funzioni Pro, senza limiti.</string>
 </resources>

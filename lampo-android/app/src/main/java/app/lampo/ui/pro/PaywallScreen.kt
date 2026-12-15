@@ -25,6 +25,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AllInclusive
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Redeem
 import androidx.compose.material.icons.rounded.DocumentScanner
 import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.material.icons.rounded.Insights
@@ -43,6 +44,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -78,6 +80,8 @@ fun PaywallScreen(onClose: () -> Unit) {
     val price by app.pro.price.collectAsStateWithLifecycle()
     val status by app.pro.status.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
+    var showCoupon by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    if (showCoupon) CouponDialog(onDismiss = { showCoupon = false })
 
     LaunchedEffect(Unit) { app.pro.clearStatus(); runCatching { app.pro.refresh() } }
 
@@ -183,6 +187,11 @@ fun PaywallScreen(onClose: () -> Unit) {
                 }
                 TextButton(onClick = { scope.launch { runCatching { app.pro.refresh() } } }) {
                     Text(stringResource(R.string.pro_restore), color = Brand.Paper)
+                }
+                TextButton(onClick = { showCoupon = true }) {
+                    Icon(Icons.Rounded.Redeem, null, tint = Brand.Voltage, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.coupon_button), color = Brand.Voltage)
                 }
             }
             Spacer(Modifier.height(24.dp))

@@ -32,7 +32,10 @@ enum class PurchaseStatus { IDLE, PENDING, ERROR, UNAVAILABLE }
 class ProManager(context: Context, private val scope: CoroutineScope) : PurchasesUpdatedListener {
     private val prefs = context.getSharedPreferences("pro", Context.MODE_PRIVATE)
 
-    private val _isPro = MutableStateFlow(prefs.getBoolean("pro", false))
+    /** Pro sbloccato con un coupon: non dipende da Google Play e non viene revocato. */
+    private val couponUnlocked: Boolean get() = prefs.getBoolean("coupon", false)
+
+    private val _isPro = MutableStateFlow(prefs.getBoolean("pro", false) || prefs.getBoolean("coupon", false))
     val isPro: StateFlow<Boolean> = _isPro.asStateFlow()
 
     private val _price = MutableStateFlow<String?>(null)
@@ -142,11 +145,23 @@ class ProManager(context: Context, private val scope: CoroutineScope) : Purchase
         if (owned) {
             setPro(true)
             _status.value = PurchaseStatus.IDLE
-        } else if (fromQuery && _isPro.value && !debugOverride) {
+        } else if (fromQuery && _isPro.value && !debugOverride && !couponUnlocked) {
             // Google Play non riporta più l'acquisto: rimborsato o revocato.
             setPro(false)
             onRevoked?.invoke()
         }
+    }
+
+    /**
+     * Riscatta un coupon. Restituisce true se il codice è valido e Pro è stato sbloccato.
+     * Nell'app è salvato solo l'hash dei codici, non il testo.
+     */
+    fun redeemCoupon(code: String): Boolean {
+        if (!isValidCoupon(code)) return false
+        prefs.edit().putBoolean("coupon", true).apply()
+        _isPro.value = true
+        _status.value = PurchaseStatus.IDLE
+        return true
     }
 
     private var debugOverride = false
@@ -158,12 +173,28 @@ class ProManager(context: Context, private val scope: CoroutineScope) : Purchase
     }
 
     private fun setPro(value: Boolean) {
-        _isPro.value = value
+        _isPro.value = value || couponUnlocked
         prefs.edit().putBoolean("pro", value).apply()
     }
 
     companion object {
         /** ID del prodotto a pagamento da creare in Play Console (prodotto in-app, non abbonamento). */
         const val PRODUCT_ID = "lampo_pro"
+
+        /** SHA-256 di "lampo-coupon:" + codice (minuscolo, senza spazi). Per aggiungere un codice, aggiungi il suo hash. */
+        private val COUPON_HASHES = setOf(
+            "43fbb8ceca93ff51c7870a188fbfdeabb186502ddc6a71be33fb3b9fa6037d96",
+        )
+
+        fun normalizeCoupon(code: String): String = code.filterNot { it.isWhitespace() }.lowercase(java.util.Locale.ROOT)
+
+        fun isValidCoupon(code: String): Boolean {
+            val normalized = normalizeCoupon(code)
+            if (normalized.isEmpty()) return false
+            val digest = java.security.MessageDigest.getInstance("SHA-256")
+                .digest("lampo-coupon:$normalized".toByteArray(Charsets.UTF_8))
+                .joinToString("") { "%02x".format(it) }
+            return digest in COUPON_HASHES
+        }
     }
 }

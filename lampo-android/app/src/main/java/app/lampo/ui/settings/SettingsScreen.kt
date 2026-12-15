@@ -28,6 +28,7 @@ import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.PrivacyTip
+import androidx.compose.material.icons.rounded.Redeem
 import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Star
@@ -49,6 +50,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -61,6 +64,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.lampo.BuildConfig
 import app.lampo.LampoApplication
 import app.lampo.R
+import app.lampo.ui.pro.CouponDialog
 import app.lampo.data.ReaderFont
 import app.lampo.data.ReaderTheme
 import app.lampo.data.VolumeKeyAction
@@ -128,6 +132,11 @@ fun SettingsScreen(
                     }
                     if (isPro) Icon(Icons.Rounded.Verified, null, tint = MaterialTheme.colorScheme.onPrimary)
                 }
+            }
+            if (!isPro) {
+                var showCoupon by remember { mutableStateOf(false) }
+                if (showCoupon) CouponDialog(onDismiss = { showCoupon = false })
+                Row_(Icons.Rounded.Redeem, stringResource(R.string.coupon_button), stringResource(R.string.coupon_settings_desc)) { showCoupon = true }
             }
 
             Header(stringResource(R.string.section_reading))
