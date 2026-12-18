@@ -74,6 +74,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.lampo.R
 import app.lampo.data.ReaderSettings
+import app.lampo.data.ReadingMode
 import app.lampo.reader.BookText
 import app.lampo.ui.components.WordDisplay
 import app.lampo.ui.library.formatDuration
@@ -93,6 +94,7 @@ fun FlashArea(
     frameEnd: Int,
     playing: Boolean,
     settings: ReaderSettings,
+    mode: ReadingMode,
     onToggle: () -> Unit,
     onBookmark: () -> Unit,
     onPrevSentence: () -> Unit,
@@ -178,12 +180,20 @@ fun FlashArea(
         } else Column(Modifier.fillMaxSize()) {
             Spacer(Modifier.weight(1f))
             val shown = (index until min(frameEnd, text.size)).joinToString(" ") { text.words[it] }
+            // Nella modalità con le parole vicine: fino a N parole per lato, senza attraversare
+            // i paragrafi né le immagini.
+            val neighbors = if (mode == ReadingMode.CONTEXT) settings.contextWords.coerceIn(1, 2) else 0
+            val leading = remember(text, index, neighbors) { text.neighbors(index, -neighbors) }
+            val trailing = remember(text, index, neighbors) { text.neighbors(index, neighbors) }
             WordDisplay(
                 text = shown,
                 fontSizeSp = settings.fontSizeSp,
                 fontFamily = readerFontFamily(settings.font),
                 highlight = settings.highlightOrp,
                 playing = playing,
+                centered = mode == ReadingMode.CHUNK,
+                leading = leading,
+                trailing = trailing,
             )
             Box(Modifier.weight(1f).fillMaxWidth().padding(top = 20.dp, start = 4.dp, end = 4.dp)) {
                 androidx.compose.animation.AnimatedVisibility(visible = !playing, enter = fadeIn(), exit = fadeOut()) {

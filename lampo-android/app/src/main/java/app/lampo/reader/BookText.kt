@@ -111,4 +111,27 @@ class BookText(
         while (i < size - 1 && !isSentenceBoundary(i)) i++
         return (i + 1).coerceAtMost(size - 1)
     }
+
+    /**
+     * Fino a |count| parole prima (count < 0) o dopo (count > 0) di [index], unite da spazi,
+     * fermandosi ai confini di paragrafo e alle immagini.
+     */
+    fun neighbors(index: Int, count: Int): String {
+        if (count == 0 || index !in 0 until size) return ""
+        val out = ArrayList<String>(kotlin.math.abs(count))
+        if (count > 0) {
+            var i = index
+            while (out.size < count && !isParagraphEnd(i) && i + 1 < size && imageAt(i + 1) == null) {
+                i++
+                out += words[i]
+            }
+        } else {
+            var i = index
+            while (out.size < -count && i - 1 >= 0 && !isParagraphEnd(i - 1) && imageAt(i - 1) == null) {
+                i--
+                out.add(0, words[i])
+            }
+        }
+        return out.joinToString(" ")
+    }
 }

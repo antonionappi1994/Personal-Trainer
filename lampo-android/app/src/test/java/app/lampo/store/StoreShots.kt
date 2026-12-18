@@ -18,6 +18,7 @@ import app.lampo.LampoApplication
 import app.lampo.MainActivity
 import app.lampo.R
 import app.lampo.data.ReaderTheme
+import app.lampo.data.ReadingMode
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
@@ -81,6 +82,11 @@ abstract class StoreShots(private val lang: String) {
         advance(600)
     }
 
+    private fun mode(m: ReadingMode) {
+        app.settings.update { it.copy(readingMode = m) }
+        advance(500)
+    }
+
     private fun theme(t: ReaderTheme) {
         app.settings.update { it.copy(theme = t) }
         advance(400)
@@ -128,10 +134,46 @@ abstract class StoreShots(private val lang: String) {
 
         // Lettura normale sulla stessa posizione, tema Seppia.
         theme(ReaderTheme.SEPIA)
-        click(str(R.string.mode_page))
-        advance(800)
+        click(str(R.string.reading_mode_choose))
+        advance(900)
+        shot("10-mode-sheet")
+        clickText(str(R.string.mode_page))
+        advance(900)
         shot("04-page-mode")
-        click(str(R.string.mode_flash))
+        // Torna indietro nel testo per vedere lo scorrimento automatico.
+        repeat(3) {
+            compose.onAllNodes(hasScrollAction()).onFirst().performTouchInput { swipeDown(startY = bottom * 0.2f, endY = bottom * 0.9f) }
+            advance(600)
+        }
+        shot("11a-before-autoscroll")
+        // Lo scorrimento automatico non finisce mai di animare: il tempo avanza solo a mano.
+        compose.mainClock.autoAdvance = false
+        click(str(R.string.auto_scroll_start))
+        advance(4_000)
+        shot("11-page-autoscroll")
+        click(str(R.string.auto_scroll_stop))
+        advance(300)
+        compose.mainClock.autoAdvance = true
+
+        // Le altre modalità, per la verifica visiva.
+        theme(ReaderTheme.NIGHT)
+        mode(ReadingMode.CONTEXT)
+        click(str(R.string.play))
+        advance(1_500)
+        shot("12-context")
+        click(str(R.string.pause))
+        mode(ReadingMode.CHUNK)
+        click(str(R.string.play))
+        advance(1_500)
+        shot("13-chunk")
+        click(str(R.string.pause))
+        theme(ReaderTheme.SEPIA)
+        mode(ReadingMode.GUIDED)
+        click(str(R.string.play))
+        advance(4_000)
+        shot("14-guided")
+        click(str(R.string.pause))
+        mode(ReadingMode.WORD)
         advance(300)
         click(str(R.string.back))
         advance(600)

@@ -67,7 +67,7 @@ class RsvpEngine(
             while (isActive) {
                 val s = settings.value
                 val i = _index.value
-                val chunk = s.chunkSize.coerceIn(1, ReaderSettings.MAX_CHUNK)
+                val chunk = s.frameWords
                 val end = text.chunkEnd(i, chunk)
                 _frameEnd.value = end
                 val wpm = currentWpm(s)
@@ -137,7 +137,7 @@ class RsvpEngine(
     private fun setIndex(i: Int) {
         _index.value = i
         val t = text ?: return
-        _frameEnd.value = t.chunkEnd(i, settings.value.chunkSize.coerceIn(1, ReaderSettings.MAX_CHUNK)).coerceAtMost(t.size)
+        _frameEnd.value = t.chunkEnd(i, settings.value.frameWords).coerceAtMost(t.size)
     }
 
     /** Da chiamare quando cambia la dimensione del gruppo di parole. */

@@ -16,7 +16,7 @@ Tutto il materiale è in questa cartella (`lampo-android/store/`):
 Dati fissi dell'app:
 
 - **ID applicazione:** `app.lampo.reader` (non si potrà più cambiare)
-- **Versione:** 1.2.0 (versionCode 3) — a ogni aggiornamento aumenta `versionCode` in `app/build.gradle.kts`
+- **Versione:** 1.3.0 (versionCode 4) — a ogni aggiornamento aumenta `versionCode` in `app/build.gradle.kts`
 - **Prodotto in-app:** `lampo_pro` (acquisto unico, *non* abbonamento)
 - **Lingue:** inglese (predefinita) e italiano
 

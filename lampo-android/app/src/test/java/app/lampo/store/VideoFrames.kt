@@ -12,6 +12,7 @@ import app.lampo.LampoApplication
 import app.lampo.MainActivity
 import app.lampo.R
 import app.lampo.data.ReaderTheme
+import app.lampo.data.ReadingMode
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
@@ -80,7 +81,7 @@ abstract class VideoFrames(private val lang: String) {
         click(R.string.pause)
         record(1_800)
         app.settings.update { it.copy(theme = ReaderTheme.SEPIA) }
-        click(R.string.mode_page)
+        app.settings.update { it.copy(readingMode = ReadingMode.PAGE) }
         record(2_200)
     }
 }

@@ -88,4 +88,25 @@ class TokenizerTest {
             file.delete()
         }
     }
+
+    @Test
+    fun neighborsStayInParagraph() {
+        val book = ParsedBook(null, null, listOf(ParsedChapter("Uno", listOf("a b c d e", "f g", app.lampo.parser.imageMarker(0), "h i"))))
+        val file = File.createTempFile("cache", ".txt")
+        try {
+            Tokenizer.writeCache(book, file)
+            val t = Tokenizer.readCache(file)
+            assertEquals("a b", t.neighbors(2, -2))
+            assertEquals("d e", t.neighbors(2, 2))
+            assertEquals("b", t.neighbors(2, -1))
+            assertEquals("", t.neighbors(0, -2))
+            // Non attraversa la fine del paragrafo né l'immagine.
+            assertEquals("", t.neighbors(4, 2))
+            assertEquals("", t.neighbors(5, -1))
+            assertEquals("", t.neighbors(6, 1))
+            assertEquals("", t.neighbors(8, -1))
+        } finally {
+            file.delete()
+        }
+    }
 }

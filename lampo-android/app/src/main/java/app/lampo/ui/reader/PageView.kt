@@ -29,7 +29,17 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.graphicsLayer
+import kotlinx.coroutines.isActive
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -90,13 +100,86 @@ fun PageArea(
     onWordTap: (Int) -> Unit,
     loadImage: suspend (n: Int, maxSide: Int) -> android.graphics.Bitmap?,
     modifier: Modifier = Modifier,
+    /** Modalità guidata: il testo segue la parola evidenziata. */
+    guided: Boolean = false,
+    playing: Boolean = false,
+    /** Durata della parola [index] nella lettura guidata. */
+    wordDurationMs: (Int) -> Long = { 0L },
+    /** Scorrimento automatico (modalità Pagina) alla velocità [scrollWpm]. */
+    autoScroll: Boolean = false,
+    scrollWpm: Int = 0,
+    /** Il lettore ha toccato il testo (per mettere in pausa). */
+    onTouch: () -> Unit = {},
+    /** Lo scorrimento automatico è arrivato alla fine. */
+    onScrollEnd: () -> Unit = {},
 ) {
     val text = model.text
     val family = readerFontFamily(settings.font)
     val bodySize = (settings.fontSizeSp * 0.42f).coerceIn(16f, 30f)
+    // Posizione delle parole nei paragrafi disegnati, per seguire la parola evidenziata.
+    val geometry = remember(model) { HashMap<Int, ParagraphGeometry>() }
+    var touching by remember { mutableStateOf(false) }
+    val touch by rememberUpdatedState(onTouch)
+    val speed by rememberUpdatedState(scrollWpm)
+    val end by rememberUpdatedState(onScrollEnd)
+
+    // Scorrimento automatico a velocità costante in parole al minuto: i pixel per parola
+    // si ricavano dai paragrafi visibili, così il ritmo resta uguale con caratteri diversi.
+    LaunchedEffect(autoScroll, listState, model) {
+        if (!autoScroll) return@LaunchedEffect
+        var last = 0L
+        while (isActive) {
+            val t = withFrameNanos { it }
+            val dt = if (last == 0L) 0f else ((t - last) / 1_000_000_000f).coerceAtMost(0.1f)
+            last = t
+            if (touching || dt == 0f) continue
+            val ppw = pixelsPerWord(model, listState) ?: continue
+            val px = speed / 60f * ppw * dt
+            val consumed = listState.scrollBy(px)
+            if (consumed < px * 0.5f && !listState.canScrollForward) {
+                end()
+                break
+            }
+        }
+    }
+
+    // Lettura guidata: la riga della parola resta all'altezza di lettura (un terzo dello
+    // schermo); lo scorrimento è continuo e dura quanto la parola.
+    LaunchedEffect(guided, index, playing, model) {
+        if (!guided || index !in 0 until text.size) return@LaunchedEffect
+        val p = text.paragraphAt(index)
+        val item = model.itemOfParagraph(p)
+        val info = listState.layoutInfo
+        val target = info.viewportSize.height * READING_LINE
+        val visible = info.visibleItemsInfo.firstOrNull { it.index == item }
+        if (visible == null) {
+            listState.scrollToItem(item, -target.toInt())
+            return@LaunchedEffect
+        }
+        if (!playing) return@LaunchedEffect
+        val top = visible.offset - info.viewportStartOffset
+        val y = top + (geometry[p]?.yOf(index - text.paragraphStarts[p]) ?: visible.size / 2f)
+        val delta = y - target
+        if (kotlin.math.abs(delta) < 0.5f) return@LaunchedEffect
+        listState.animateScrollBy(delta, tween(wordDurationMs(index).toInt().coerceIn(16, 4000), easing = LinearEasing))
+    }
+
     LazyColumn(
         state = listState,
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier
+            .fillMaxSize()
+            .then(if (guided) Modifier.fadingEdges() else Modifier)
+            .pointerInput(Unit) {
+                // Osserva i tocchi senza consumarli: in pausa lo scorrimento mentre il dito è giù.
+                awaitPointerEventScope {
+                    while (true) {
+                        val e = awaitPointerEvent(PointerEventPass.Initial)
+                        val down = e.changes.any { it.pressed }
+                        if (down && !touching) touch()
+                        touching = down
+                    }
+                }
+            },
         contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 12.dp, bottom = 120.dp),
     ) {
         items(model.items.size, key = { model.items[it] }) { k ->
@@ -114,7 +197,7 @@ fun PageArea(
                 if (image != null) {
                     PageImage(image, start, index == start, loadImage, onWordTap)
                 } else {
-                    Paragraph(text, v, index, family, bodySize, onWordTap)
+                    Paragraph(text, v, index, family, bodySize, onWordTap) { geometry[v] = it }
                 }
             }
         }
@@ -129,6 +212,7 @@ private fun Paragraph(
     family: androidx.compose.ui.text.font.FontFamily,
     size: Float,
     onWordTap: (Int) -> Unit,
+    onGeometry: (ParagraphGeometry) -> Unit,
 ) {
     val start = text.paragraphStarts[p]
     val end = text.paragraphEnd(p)
@@ -136,7 +220,6 @@ private fun Paragraph(
     val highlight = SpanStyle(
         background = MaterialTheme.colorScheme.primaryContainer,
         color = MaterialTheme.colorScheme.onPrimaryContainer,
-        fontWeight = FontWeight.Bold,
     )
     // Posizione di inizio di ogni parola nella stringa del paragrafo.
     val (annotated, offsets) = remember(text, p, if (current) index else -1, highlight) {
@@ -158,7 +241,7 @@ private fun Paragraph(
         fontSize = size.sp,
         lineHeight = (size * 1.62f).sp,
         color = MaterialTheme.colorScheme.onBackground,
-        onTextLayout = { layout = it },
+        onTextLayout = { layout = it; onGeometry(ParagraphGeometry(it, offsets)) },
         modifier = Modifier
             .padding(bottom = 14.dp)
             .widthIn(max = 720.dp)
@@ -215,3 +298,52 @@ private fun PageImage(
         }
     }
 }
+
+/** Altezza della riga di lettura nella modalità guidata, come frazione dello schermo. */
+private const val READING_LINE = 0.33f
+
+/** Disposizione di un paragrafo: dove si trova ogni sua parola. */
+class ParagraphGeometry(private val layout: TextLayoutResult, private val offsets: IntArray) {
+    /**
+     * Altezza della parola [w] nel paragrafo, che avanza in modo continuo lungo la riga:
+     * a inizio riga è il bordo superiore, a fine riga quello inferiore.
+     */
+    fun yOf(w: Int): Float {
+        val off = offsets.getOrElse(w) { return 0f }.coerceIn(0, (layout.layoutInput.text.length - 1).coerceAtLeast(0))
+        val line = layout.getLineForOffset(off)
+        val top = layout.getLineTop(line)
+        val bottom = layout.getLineBottom(line)
+        val ls = layout.getLineStart(line)
+        val le = layout.getLineEnd(line).coerceAtLeast(ls + 1)
+        return top + (bottom - top) * ((off - ls).toFloat() / (le - ls)).coerceIn(0f, 1f)
+    }
+}
+
+/** Pixel di testo per parola, misurati sugli elementi visibili. */
+private fun pixelsPerWord(model: PageModel, state: LazyListState): Float? {
+    var height = 0
+    var words = 0
+    for (info in state.layoutInfo.visibleItemsInfo) {
+        val v = model.items.getOrNull(info.index) ?: continue
+        height += info.size
+        if (v >= 0) words += model.text.paragraphEnd(v) - model.text.paragraphStarts[v]
+    }
+    if (height <= 0) return null
+    return height.toFloat() / words.coerceAtLeast(8)
+}
+
+/** Il testo sfuma in alto e in basso, così la riga di lettura resta il punto di attenzione. */
+private fun Modifier.fadingEdges(): Modifier = this
+    .graphicsLayer(compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen)
+    .drawWithContent {
+        drawContent()
+        drawRect(
+            androidx.compose.ui.graphics.Brush.verticalGradient(
+                0f to androidx.compose.ui.graphics.Color.Transparent,
+                0.08f to androidx.compose.ui.graphics.Color.Black,
+                0.85f to androidx.compose.ui.graphics.Color.Black,
+                1f to androidx.compose.ui.graphics.Color.Transparent,
+            ),
+            blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+        )
+    }

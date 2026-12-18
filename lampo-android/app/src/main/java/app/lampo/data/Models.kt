@@ -35,6 +35,24 @@ enum class ReaderFont(val pro: Boolean) { LITERATA(false), HYPERLEGIBLE(false), 
 
 enum class VolumeKeyAction { OFF, SPEED, NAVIGATE }
 
+/**
+ * Modalità di lettura, in due famiglie:
+ * - una parola alla volta nello stesso punto ([WORD], [CHUNK], [CONTEXT]);
+ * - testo completo che scorre ([PAGE], [GUIDED]).
+ */
+enum class ReadingMode(val pro: Boolean, val flash: Boolean) {
+    /** Una parola alla volta, con la lettera di fissazione. */
+    WORD(false, true),
+    /** Gruppi di 2 o 3 parole centrati. */
+    CHUNK(true, true),
+    /** La parola centrale con le vicine visibili accanto, più tenui. */
+    CONTEXT(false, true),
+    /** Testo tradizionale, con scorrimento automatico regolabile. */
+    PAGE(false, false),
+    /** Testo che scorre da solo evidenziando una parola alla volta. */
+    GUIDED(true, false),
+}
+
 data class ReaderSettings(
     val wpm: Int = 300,
     val fontSizeSp: Int = 44,
@@ -47,7 +65,13 @@ data class ReaderSettings(
     val chapterScope: Boolean = false,
     val theme: ReaderTheme = ReaderTheme.AUTO,
     val font: ReaderFont = ReaderFont.LITERATA,
-    val chunkSize: Int = 1,
+    val readingMode: ReadingMode = ReadingMode.WORD,
+    /** Parole per gruppo nella modalità [ReadingMode.CHUNK] (2 o 3). */
+    val chunkSize: Int = 2,
+    /** Parole vicine mostrate per lato nella modalità [ReadingMode.CONTEXT] (1 o 2). */
+    val contextWords: Int = 2,
+    /** Velocità dello scorrimento automatico della pagina, in parole al minuto. */
+    val scrollWpm: Int = 220,
     val volumeKeys: VolumeKeyAction = VolumeKeyAction.OFF,
     val trainingMode: Boolean = false,
     val trainingTargetWpm: Int = 600,
@@ -55,8 +79,13 @@ data class ReaderSettings(
     val onboardingDone: Boolean = false,
     val librarySort: LibrarySort = LibrarySort.RECENT,
 ) {
+    /** Parole mostrate insieme a ogni lampo. */
+    val frameWords: Int get() = if (readingMode == ReadingMode.CHUNK) chunkSize.coerceIn(2, MAX_CHUNK) else 1
+
     companion object {
         const val MIN_WPM = 100
+        const val MIN_SCROLL_WPM = 60
+        const val SCROLL_STEP = 20
         const val FREE_MAX_WPM = 500
         const val MAX_WPM = 1200
         const val WPM_STEP = 25

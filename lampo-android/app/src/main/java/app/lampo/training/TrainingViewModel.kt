@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.lampo.LampoApplication
 import app.lampo.data.ReaderSettings
+import app.lampo.data.ReadingMode
 import app.lampo.data.TestResult
 import app.lampo.reader.BookText
 import app.lampo.reader.RsvpEngine
@@ -34,7 +35,7 @@ class TrainingViewModel(app: Application) : AndroidViewModel(app) {
     val sample: StateFlow<SampleText?> = _sample.asStateFlow()
 
     private val testSettings = MutableStateFlow(
-        lampo.settings.settings.value.copy(chunkSize = 1, trainingMode = false, rampUp = true)
+        lampo.settings.settings.value.copy(readingMode = ReadingMode.WORD, trainingMode = false, rampUp = true)
     )
     val wpm: StateFlow<ReaderSettings> = testSettings.asStateFlow()
 

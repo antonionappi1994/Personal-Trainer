@@ -131,7 +131,7 @@ fun PaywallScreen(onClose: () -> Unit) {
             Column(Modifier.widthIn(max = 520.dp)) {
                 Feature(Icons.Rounded.AllInclusive, R.string.pro_f_books)
                 Feature(Icons.Rounded.Speed, R.string.pro_f_speed)
-                Feature(Icons.Rounded.ViewWeek, R.string.pro_f_chunks)
+                Feature(Icons.Rounded.ViewWeek, R.string.pro_f_modes)
                 Feature(Icons.Rounded.FitnessCenter, R.string.pro_f_training)
                 Feature(Icons.Rounded.DocumentScanner, R.string.pro_f_ocr)
                 Feature(Icons.Rounded.Palette, R.string.pro_f_themes)

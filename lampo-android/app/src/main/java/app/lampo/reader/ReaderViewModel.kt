@@ -8,6 +8,7 @@ import app.lampo.LampoApplication
 import app.lampo.data.BookFormat
 import app.lampo.data.Bookmark
 import app.lampo.data.ReaderSettings
+import app.lampo.data.ReadingMode
 import app.lampo.data.VolumeKeyAction
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -29,8 +30,6 @@ data class ReaderState(
     val format: BookFormat? = null,
     val text: BookText? = null,
 )
-
-enum class ReadingMode { FLASH, PAGE }
 
 sealed interface ReaderEvent {
     /** La funzione richiesta è disponibile solo in Lampo Pro. */
@@ -56,8 +55,14 @@ class ReaderViewModel(app: Application, savedState: SavedStateHandle) : AndroidV
     private val _state = MutableStateFlow(ReaderState())
     val state: StateFlow<ReaderState> = _state.asStateFlow()
 
-    private val _mode = MutableStateFlow(ReadingMode.FLASH)
-    val mode: StateFlow<ReadingMode> = _mode.asStateFlow()
+    /** Modalità in uso: quelle Pro ricadono sulla parola singola senza Pro. */
+    val mode: StateFlow<ReadingMode> = kotlinx.coroutines.flow.combine(settings, isPro) { s, pro ->
+        if (s.readingMode.pro && !pro) ReadingMode.WORD else s.readingMode
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, settings.value.readingMode.let { if (it.pro && !isPro.value) ReadingMode.WORD else it })
+
+    /** Scorrimento automatico della pagina in corso. */
+    private val _autoScroll = MutableStateFlow(false)
+    val autoScroll: StateFlow<Boolean> = _autoScroll.asStateFlow()
 
     val bookmarks: StateFlow<List<Bookmark>> = repository.bookmarks
         .map { list -> list.filter { it.bookId == bookId }.sortedBy { it.index } }
@@ -166,8 +171,36 @@ class ReaderViewModel(app: Application, savedState: SavedStateHandle) : AndroidV
     }
 
     fun setMode(mode: ReadingMode) {
+        if (mode.pro && !isPro.value) {
+            _events.trySend(ReaderEvent.ProRequired)
+            return
+        }
         pause()
-        _mode.value = mode
+        setAutoScroll(false)
+        lampo.settings.update { it.copy(readingMode = mode) }
+        engine.refreshFrame()
+    }
+
+    fun setAutoScroll(on: Boolean) {
+        _autoScroll.value = on
+    }
+
+    fun changeScrollWpm(delta: Int) {
+        val max = lampo.maxWpm()
+        val wanted = settings.value.scrollWpm + delta
+        if (wanted > max && !isPro.value) _events.trySend(ReaderEvent.ProRequired)
+        lampo.settings.update { it.copy(scrollWpm = wanted.coerceIn(ReaderSettings.MIN_SCROLL_WPM, max)) }
+    }
+
+    /** Statistiche della lettura a scorrimento automatico. */
+    fun recordPageReading(words: Int, millis: Long) {
+        if (words > 0 && millis > 0) lampo.stats.recordReading(words, millis)
+    }
+
+    /** Posizione letta nella pagina: aggiorna il segno senza cambiare modalità. */
+    fun setPagePosition(i: Int) {
+        if (playing.value) return
+        seekTo(i)
     }
 
     fun toggleBookmark() {

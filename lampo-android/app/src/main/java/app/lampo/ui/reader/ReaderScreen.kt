@@ -40,6 +40,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -60,8 +61,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import app.lampo.R
 import app.lampo.data.ReaderSettings
 import app.lampo.reader.ReaderEvent
+import app.lampo.reader.Rsvp
 import app.lampo.reader.ReaderViewModel
-import app.lampo.reader.ReadingMode
+import app.lampo.data.ReadingMode
 import app.lampo.ui.components.chapterLabel
 import app.lampo.ui.theme.LampoTheme
 import kotlinx.coroutines.launch
@@ -82,21 +84,23 @@ fun ReaderScreen(onBack: () -> Unit, onPro: () -> Unit, vm: ReaderViewModel = vi
     val isPro by vm.isPro.collectAsStateWithLifecycle()
     val effectiveWpm by vm.effectiveWpm.collectAsStateWithLifecycle()
     val mode by vm.mode.collectAsStateWithLifecycle()
+    val autoScroll by vm.autoScroll.collectAsStateWithLifecycle()
     val bookmarks by vm.bookmarks.collectAsStateWithLifecycle()
     val searchResults by vm.searchResults.collectAsStateWithLifecycle()
 
     var showNavigator by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
+    var showModes by remember { mutableStateOf(false) }
     var finished by remember { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val added = stringResource(R.string.bookmark_added)
     val removed = stringResource(R.string.bookmark_removed)
 
-    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { vm.pause() }
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { vm.pause(); vm.setAutoScroll(false) }
     val view = LocalView.current
-    DisposableEffect(playing) {
-        view.keepScreenOn = playing
+    DisposableEffect(playing, autoScroll) {
+        view.keepScreenOn = playing || autoScroll
         onDispose { view.keepScreenOn = false }
     }
     DisposableEffect(vm) {
@@ -148,11 +152,8 @@ fun ReaderScreen(onBack: () -> Unit, onPro: () -> Unit, vm: ReaderViewModel = vi
                     },
                     actions = {
                         if (text != null) {
-                            IconButton(onClick = { vm.setMode(if (mode == ReadingMode.FLASH) ReadingMode.PAGE else ReadingMode.FLASH) }) {
-                                Icon(
-                                    if (mode == ReadingMode.FLASH) Icons.AutoMirrored.Rounded.MenuBook else Icons.Rounded.Bolt,
-                                    contentDescription = stringResource(if (mode == ReadingMode.FLASH) R.string.mode_page else R.string.mode_flash),
-                                )
+                            IconButton(onClick = { vm.pause(); vm.setAutoScroll(false); showModes = true }) {
+                                Icon(modeIcon(mode), contentDescription = stringResource(R.string.reading_mode_choose))
                             }
                             IconButton(onClick = vm::toggleBookmark) {
                                 Icon(
@@ -183,25 +184,54 @@ fun ReaderScreen(onBack: () -> Unit, onPro: () -> Unit, vm: ReaderViewModel = vi
                     textAlign = TextAlign.Center,
                 )
                 text != null && pageModel != null -> {
-                    if (mode == ReadingMode.PAGE) {
-                        val listState = rememberPageState(pageModel, index)
-                        PageArea(pageModel, index, settings, listState, onWordTap = vm::seekTo, loadImage = vm::loadImage)
-                        ExtendedFloatingActionButton(
-                            onClick = {
-                                // Se l'utente ha scorso lontano dalla parola corrente, riparte da ciò che vede.
-                                val visible = listState.layoutInfo.visibleItemsInfo.map { it.index }
-                                val currentItem = pageModel.itemOfParagraph(text.paragraphAt(index))
-                                if (currentItem !in visible) vm.seekTo(pageModel.wordAtItem(listState.firstVisibleItemIndex))
-                                vm.setMode(ReadingMode.FLASH)
-                            },
-                            icon = { Icon(Icons.Rounded.Bolt, null) },
-                            text = { Text(stringResource(R.string.flash_from_here)) },
-                            containerColor = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary,
-                            modifier = Modifier.align(Alignment.BottomEnd).padding(20.dp),
-                        )
-                    } else {
-                        FlashLayout(vm, text, index, frameEnd, playing, settings, effectiveWpm, onChapters = { showNavigator = true })
+                    key(mode) {
+                        when (mode) {
+                            ReadingMode.PAGE -> PageLayout(vm, pageModel, index, settings, autoScroll)
+                            ReadingMode.GUIDED -> {
+                                val listState = rememberPageState(pageModel, index)
+                                FlashLayout(vm, text, index, playing, settings, effectiveWpm, onChapters = { showNavigator = true }) { m ->
+                                    PageArea(
+                                        model = pageModel,
+                                        index = index,
+                                        settings = settings,
+                                        listState = listState,
+                                        onWordTap = vm::seekTo,
+                                        loadImage = vm::loadImage,
+                                        modifier = m,
+                                        guided = true,
+                                        playing = playing,
+                                        wordDurationMs = { i ->
+                                            Rsvp.durationMs(
+                                                word = text.words[i],
+                                                paragraphEnd = text.isParagraphEnd(i),
+                                                wpm = effectiveWpm,
+                                                punctuationPause = settings.punctuationPause,
+                                                lengthWeighting = settings.lengthWeighting,
+                                            )
+                                        },
+                                        onTouch = { if (vm.playing.value) vm.pause() },
+                                    )
+                                }
+                            }
+                            else -> FlashLayout(vm, text, index, playing, settings, effectiveWpm, onChapters = { showNavigator = true }) { m ->
+                                FlashArea(
+                                    text = text,
+                                    index = index,
+                                    frameEnd = frameEnd,
+                                    playing = playing,
+                                    settings = settings,
+                                    mode = mode,
+                                    onToggle = vm::togglePlay,
+                                    onBookmark = vm::toggleBookmark,
+                                    onPrevSentence = vm::previousSentence,
+                                    onNextSentence = vm::nextSentence,
+                                    onWpmDelta = vm::changeWpm,
+                                    onJump = vm::seekTo,
+                                    loadImage = vm::loadImage,
+                                    modifier = m,
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -218,6 +248,17 @@ fun ReaderScreen(onBack: () -> Unit, onPro: () -> Unit, vm: ReaderViewModel = vi
             onJump = { vm.seekTo(it); showNavigator = false },
             onRemoveBookmark = vm::removeBookmark,
             onDismiss = { showNavigator = false },
+        )
+    }
+    if (showModes) {
+        ModeSheet(
+            current = mode,
+            settings = settings,
+            isPro = isPro,
+            onSelect = { m -> showModes = false; vm.setMode(m) },
+            onChange = vm::updateSettings,
+            onPro = { showModes = false; onPro() },
+            onDismiss = { showModes = false },
         )
     }
     if (showSettings) {
@@ -246,33 +287,16 @@ private fun FlashLayout(
     vm: ReaderViewModel,
     text: app.lampo.reader.BookText,
     index: Int,
-    frameEnd: Int,
     playing: Boolean,
     settings: ReaderSettings,
     effectiveWpm: Int,
     onChapters: () -> Unit,
+    area: @Composable (Modifier) -> Unit,
 ) {
     val isPro by vm.isPro.collectAsStateWithLifecycle()
     val maxWpm = if (isPro) ReaderSettings.MAX_WPM else ReaderSettings.FREE_MAX_WPM
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth >= 600.dp && maxWidth > maxHeight
-        val area: @Composable (Modifier) -> Unit = { m ->
-            FlashArea(
-                text = text,
-                index = index,
-                frameEnd = frameEnd,
-                playing = playing,
-                settings = settings,
-                onToggle = vm::togglePlay,
-                onBookmark = vm::toggleBookmark,
-                onPrevSentence = vm::previousSentence,
-                onNextSentence = vm::nextSentence,
-                onWpmDelta = vm::changeWpm,
-                onJump = vm::seekTo,
-                loadImage = vm::loadImage,
-                modifier = m,
-            )
-        }
         val controls: @Composable (Modifier) -> Unit = { m ->
             FlashControls(
                 text = text,

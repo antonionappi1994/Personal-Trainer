@@ -15,8 +15,13 @@ Lampo helps you read faster by showing one word at a time, always in the same sp
 • Natural pauses on commas, full stops and long words, plus a gentle start that eases you into your pace.
 • When paused, you see the sentence around the word and can jump anywhere with a tap.
 
-📖 NORMAL READING WHEN YOU NEED IT
-Switch to page view to reread a passage or check a list, then return to flash reading from the very same word.
+📖 FIVE WAYS TO READ
+• Single word: one word at a time, always in the same spot.
+• With nearby words: the word in the centre, with the previous and next ones faded beside it.
+• Groups of 2 or 3 words, always centred (Pro).
+• Page: traditional reading with automatic scrolling at the speed you choose.
+• Guided: the text scrolls by itself and highlights one word at a time (Pro).
+Switch between modes from the very same word.
 
 📚 ALL YOUR FORMATS
 • EPUB, PDF, MOBI, AZW3, FB2, DOCX, TXT and HTML.
@@ -42,7 +47,7 @@ No account, no ads, no tracking. Books and statistics stay on your device. Expor
 ⭐ LAMPO PRO — BUY ONCE, KEEP FOREVER
 The free version includes up to 3 books and speeds up to 500 words per minute. A single purchase, no subscription, unlocks:
 • unlimited library and speeds up to 1200 words per minute;
-• 2 or 3 words per flash and training mode;
+• word groups, guided reading and training mode;
 • text recognition in scanned PDFs;
 • extra themes and fonts, full statistics, backup and restore.
 

@@ -15,8 +15,13 @@ Lampo ti fa leggere più veloce mostrando una parola alla volta, sempre nello st
 • Pause naturali su virgole, punti e parole lunghe, e una partenza dolce che ti accompagna alla tua velocità.
 • In pausa vedi la frase intorno alla parola e puoi saltare a qualsiasi punto con un tocco.
 
-📖 LETTURA NORMALE QUANDO SERVE
-Passa alla vista pagina per rileggere un passaggio o guardare un elenco, poi torna alla lettura lampo dalla stessa identica parola.
+📖 CINQUE MODI DI LEGGERE
+• Parola singola: una parola alla volta, sempre nello stesso punto.
+• Con parole vicine: la parola al centro, con le precedenti e le successive più tenui accanto.
+• Gruppi di 2 o 3 parole, sempre centrati (Pro).
+• Pagina: lettura tradizionale con scorrimento automatico alla velocità che scegli.
+• Guidata: il testo scorre da solo ed evidenzia una parola alla volta (Pro).
+Passi da una modalità all'altra dalla stessa identica parola.
 
 📚 TUTTI I TUOI FORMATI
 • EPUB, PDF, MOBI, AZW3, FB2, DOCX, TXT e HTML.
@@ -42,7 +47,7 @@ Nessun account, nessuna pubblicità, nessun tracciamento. I libri e le statistic
 ⭐ LAMPO PRO — UN SOLO ACQUISTO, PER SEMPRE
 La versione gratuita include fino a 3 libri e velocità fino a 500 parole al minuto. Con un unico acquisto, senza abbonamento, sblocchi:
 • libreria illimitata e velocità fino a 1200 parole al minuto;
-• 2 o 3 parole per lampo e modalità allenamento;
+• gruppi di 2 o 3 parole, lettura guidata e modalità allenamento;
 • riconoscimento del testo nei PDF scansionati;
 • temi e caratteri aggiuntivi, statistiche complete, backup e ripristino.
 

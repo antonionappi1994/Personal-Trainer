@@ -272,4 +272,26 @@
     <string name="coupon_invalid">Invalid code</string>
     <string name="coupon_success_title">Lampo Pro unlocked</string>
     <string name="coupon_success">Enjoy every Pro feature, no limits.</string>
+    <string name="reading_mode_choose">Reading mode</string>
+    <string name="mode_group_flash">One flash at a time</string>
+    <string name="mode_group_flash_desc">Words appear in the same spot: your eyes stay still.</string>
+    <string name="mode_group_text">Full text</string>
+    <string name="mode_group_text_desc">The whole page, scrolling at your pace.</string>
+    <string name="mode_word">Single word</string>
+    <string name="mode_word_desc">One word at a time, the focus letter always under the marks.</string>
+    <string name="mode_context">With nearby words</string>
+    <string name="mode_context_desc">The word in the centre, with the previous and next ones faded beside it.</string>
+    <string name="mode_chunk">Word groups</string>
+    <string name="mode_chunk_desc">2 or 3 words together, always centred.</string>
+    <string name="mode_page_desc">Traditional reading, with automatic scrolling at the speed you choose.</string>
+    <string name="mode_guided">Guided</string>
+    <string name="mode_guided_desc">The text scrolls by itself and highlights one word at a time, at your reading speed.</string>
+    <string name="mode_pro_note">Word groups and Guided reading are part of Lampo Pro. Free: up to 500 wpm in every mode.</string>
+    <string name="context_words">Words per side</string>
+    <string name="auto_scroll">auto scroll</string>
+    <string name="auto_scroll_start">Start automatic scrolling</string>
+    <string name="auto_scroll_stop">Stop automatic scrolling</string>
+    <string name="scroll_slower">Scroll slower</string>
+    <string name="scroll_faster">Scroll faster</string>
+    <string name="pro_f_modes">Word groups and Guided reading</string>
 </resources>

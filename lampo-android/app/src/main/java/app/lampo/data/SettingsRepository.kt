@@ -23,7 +23,8 @@ class SettingsRepository(context: Context) {
             wpm = it.wpm.coerceAtMost(ReaderSettings.FREE_MAX_WPM),
             theme = if (it.theme.pro) ReaderTheme.AUTO else it.theme,
             font = if (it.font.pro) ReaderFont.LITERATA else it.font,
-            chunkSize = 1,
+            readingMode = if (it.readingMode.pro) ReadingMode.WORD else it.readingMode,
+            scrollWpm = it.scrollWpm.coerceAtMost(ReaderSettings.FREE_MAX_WPM),
             trainingMode = false,
         )
     }
@@ -43,7 +44,11 @@ class SettingsRepository(context: Context) {
             chapterScope = prefs.getBoolean("chapterScope", d.chapterScope),
             theme = enumOf("readerTheme", d.theme),
             font = enumOf("font", d.font),
-            chunkSize = prefs.getInt("chunk", d.chunkSize),
+            // Prima dell'introduzione delle modalità, "chunk" > 1 significava lettura a gruppi.
+            readingMode = enumOf("readingMode", if (prefs.getInt("chunk", 1) > 1) ReadingMode.CHUNK else d.readingMode),
+            chunkSize = prefs.getInt("chunk", d.chunkSize).coerceIn(2, ReaderSettings.MAX_CHUNK),
+            contextWords = prefs.getInt("contextWords", d.contextWords).coerceIn(1, 2),
+            scrollWpm = prefs.getInt("scrollWpm", d.scrollWpm),
             volumeKeys = enumOf("volumeKeys", d.volumeKeys),
             trainingMode = prefs.getBoolean("training", d.trainingMode),
             trainingTargetWpm = prefs.getInt("trainingTarget", d.trainingTargetWpm),
@@ -65,6 +70,9 @@ class SettingsRepository(context: Context) {
             .putString("readerTheme", s.theme.name)
             .putString("font", s.font.name)
             .putInt("chunk", s.chunkSize)
+            .putString("readingMode", s.readingMode.name)
+            .putInt("contextWords", s.contextWords)
+            .putInt("scrollWpm", s.scrollWpm)
             .putString("volumeKeys", s.volumeKeys.name)
             .putBoolean("training", s.trainingMode)
             .putInt("trainingTarget", s.trainingTargetWpm)

@@ -260,4 +260,26 @@
     <string name="coupon_invalid">Codice non valido</string>
     <string name="coupon_success_title">Lampo Pro sbloccato</string>
     <string name="coupon_success">Goditi tutte le funzioni Pro, senza limiti.</string>
+    <string name="reading_mode_choose">Modalità di lettura</string>
+    <string name="mode_group_flash">Un lampo alla volta</string>
+    <string name="mode_group_flash_desc">Le parole compaiono sempre nello stesso punto: gli occhi restano fermi.</string>
+    <string name="mode_group_text">Testo completo</string>
+    <string name="mode_group_text_desc">Tutta la pagina, che scorre al tuo ritmo.</string>
+    <string name="mode_word">Parola singola</string>
+    <string name="mode_word_desc">Una parola alla volta, con la lettera di fissazione sempre sotto le tacche.</string>
+    <string name="mode_context">Con parole vicine</string>
+    <string name="mode_context_desc">La parola al centro, con le precedenti e le successive più tenui accanto.</string>
+    <string name="mode_chunk">Gruppi di parole</string>
+    <string name="mode_chunk_desc">2 o 3 parole insieme, sempre centrate.</string>
+    <string name="mode_page_desc">Lettura tradizionale, con scorrimento automatico alla velocità che scegli.</string>
+    <string name="mode_guided">Guidata</string>
+    <string name="mode_guided_desc">Il testo scorre da solo ed evidenzia una parola alla volta, alla tua velocità di lettura.</string>
+    <string name="mode_pro_note">I gruppi di parole e la lettura guidata fanno parte di Lampo Pro. Gratis: fino a 500 ppm in ogni modalità.</string>
+    <string name="context_words">Parole per lato</string>
+    <string name="auto_scroll">scorrimento</string>
+    <string name="auto_scroll_start">Avvia lo scorrimento automatico</string>
+    <string name="auto_scroll_stop">Ferma lo scorrimento automatico</string>
+    <string name="scroll_slower">Scorrimento più lento</string>
+    <string name="scroll_faster">Scorrimento più veloce</string>
+    <string name="pro_f_modes">Gruppi di parole e lettura guidata</string>
 </resources>

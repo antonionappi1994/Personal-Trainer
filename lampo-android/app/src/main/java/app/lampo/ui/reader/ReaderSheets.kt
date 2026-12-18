@@ -238,18 +238,6 @@ fun QuickSettingsSheet(
                 }
             }
 
-            SectionLabel(stringResource(R.string.words_per_flash))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                (1..ReaderSettings.MAX_CHUNK).forEach { n ->
-                    LockableChip(
-                        label = n.toString(),
-                        selected = settings.chunkSize == n,
-                        locked = n > 1 && !isPro,
-                        onClick = { if (n > 1 && !isPro) onPro() else onChange { it.copy(chunkSize = n) } },
-                    )
-                }
-            }
-
             Spacer(Modifier.height(8.dp))
             ToggleRow(
                 title = stringResource(R.string.training_mode),
